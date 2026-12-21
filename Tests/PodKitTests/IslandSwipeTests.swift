@@ -270,6 +270,20 @@ struct IslandControllerSwipeTests {
         #expect(sink.posted.last?.message == "Next track")
     }
 
+    @Test("News brings a closed island out, and leaves an open one open")
+    func newsKeepsTheIslandOpen() {
+        let sink = RecordingSink()
+        let controller = IslandController(sink: sink)
+
+        controller.notify(.mediaChanged, announcing: Announcement("Playing, City Ruins"))
+        #expect(controller.state == .collapsed(.event(.mediaChanged)))
+
+        controller.present(.expanded(.keyboard))
+        controller.notify(.mediaChanged, announcing: Announcement("Playing, Peaceful Sleep"))
+        #expect(controller.state == .expanded(.keyboard))
+        #expect(sink.posted.map(\.message) == ["Playing, City Ruins", "Playing, Peaceful Sleep"])
+    }
+
     @Test("Under Reduce Motion the island does not follow the fingers")
     func reduceMotionHoldsStill() {
         let reduced = IslandStyle.resolve(for: AccessibilityPreferences(reduceMotion: true)).motion
