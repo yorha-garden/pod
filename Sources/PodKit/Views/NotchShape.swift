@@ -7,26 +7,41 @@ import SwiftUI
 /// frame — the curve where the bezel meets the housing — so the island reads
 /// as part of the housing rather than a pill floating under it. Leave
 /// `topCornerRadius` of room either side for the ears.
+///
+/// It is given its size rather than filling its frame, and hangs from the top
+/// centre of whatever that frame is. The frame can then stay still while the
+/// island changes size: a frame that resizes also moves, and SwiftUI may put
+/// the move on a different spring from the size, which swings the island
+/// sideways.
 struct NotchShape: Shape {
     var topCornerRadius: CGFloat
     var bottomCornerRadius: CGFloat
+    var size: CGSize
 
-    init(_ metrics: NotchShapeMetrics) {
+    init(_ metrics: NotchShapeMetrics, size: CGSize) {
         topCornerRadius = metrics.topCornerRadius
         bottomCornerRadius = metrics.bottomCornerRadius
+        self.size = size
     }
 
-    /// Both radii animate, so the corners soften as the island opens on the
-    /// same spring as its size.
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(topCornerRadius, bottomCornerRadius) }
+    /// The radii and the size animate together, so the corners soften as the
+    /// island opens on one and the same spring.
+    var animatableData: AnimatablePair<AnimatablePair<CGFloat, CGFloat>, CGSize.AnimatableData> {
+        get { AnimatablePair(AnimatablePair(topCornerRadius, bottomCornerRadius), size.animatableData) }
         set {
-            topCornerRadius = newValue.first
-            bottomCornerRadius = newValue.second
+            topCornerRadius = newValue.first.first
+            bottomCornerRadius = newValue.first.second
+            size.animatableData = newValue.second
         }
     }
 
-    func path(in rect: CGRect) -> Path {
+    func path(in frame: CGRect) -> Path {
+        let rect = CGRect(
+            x: frame.midX - size.width / 2,
+            y: frame.minY,
+            width: size.width,
+            height: size.height
+        )
         guard rect.width > 0, rect.height > 0 else { return Path() }
 
         let radii = NotchShapeMetrics(
