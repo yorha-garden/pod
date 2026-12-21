@@ -58,8 +58,8 @@ Control-Option-Space to summon it from the keyboard.
 
 None. Pod reads no configuration from the environment and talks to no network
 service. User preferences live in `UserDefaults` under the app's own domain,
-`dev.yorha.pod`. Five switches decide how far the island reaches, what opens it
-and what you feel:
+`dev.yorha.pod`. Six switches decide how far the island reaches, what opens it
+and what you see and feel:
 
 | Key | Default | Effect |
 | --- | --- | --- |
@@ -68,6 +68,7 @@ and what you feel:
 | `HideIslandInFullScreen` | `NO` | Takes the island away while a full-screen app is in front. |
 | `ExpandIslandOnHover` | `NO` | Opens the island when the pointer rests on it for 0.25s, not only on a click. |
 | `HapticFeedback` | `YES` | Gives a light trackpad tap as the pointer reaches the island. |
+| `BackdropBlur` | `YES` | Softly blurs the desktop around the open island. Needs `UsePrivateWindowServerAPI`, and stays off under Reduce Transparency and Increase Contrast. |
 
 ```bash
 defaults write dev.yorha.pod ShowIslandOnLockScreen -bool YES

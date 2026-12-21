@@ -70,7 +70,9 @@ Costs:
   a future macOS can change or remove the calls. They are confined to one file
   and one switch; with it off Pod runs on public API only and loses the lock
   screen. Pod is distributed locally and ad-hoc signed, so this is acceptable
-  for now.
+  for now. The blur around the open island (`BackdropBlurView`) is a second
+  private dependency, on QuartzCore, behind the same switch. It is looked up by
+  name, so where it is missing there is simply no blur.
 - Ordering a window in puts it back on the Space in front, so every
   `orderFront` has to be followed by re-adding the panels to the private Space.
 - The canvas is larger than the island, so the app layer has to know where the

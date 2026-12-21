@@ -93,15 +93,16 @@ also the effect most likely to provoke vestibular symptoms. By default the
 island grows out of the housing on a spring that overshoots a little, and
 shrinks back on one that does not — it never bounces past the housing it is
 returning into, and goes faster when a click elsewhere sent it away. Each state
-has an explicit size, so it is the island's own frame that springs between them, and the content grows into focus from the
-island's centre as it fades in, and leaves the same way. Reduce Motion replaces all of it with a fade
+has an explicit size, so it is the island's own frame that springs between
+them. The open content grows down out of the housing, coming into focus as it
+fades in, and leaves the same way. Reduce Motion replaces all of it with a fade
 in place rather than merely shortening it: no spring, no scale, no travel, the
 shape takes its new size at once, and the hover lift and the press dip are
 gone.
 *Tests: "Reduce Motion replaces the morph with a fade in place", "Reduce Motion
 fades every transition in place and drops the hover lift", "Reduce Motion drops
-the dip as well as the lift", "Content grows into focus from the island's
-centre, and under Reduce Motion only fades", "Opening springs out with a bounce, closing
+the dip as well as the lift", "Content comes into focus from the top edge, and
+under Reduce Motion only fades", "Opening springs out with a bounce, closing
 settles without one", "A click elsewhere sends the island away faster, still
 without a bounce", "The open island is pinned to the housing grown, whatever
 its content measures".*
@@ -118,8 +119,9 @@ alone".*
 The island is flat black — the camera housing grown outward — so light text on
 it has the same contrast over any wallpaper. Nothing translucent is drawn
 behind the text. What Reduce Transparency and Increase Contrast take away is
-the soft shadow that lifts the island off the desktop: with either on, the
-island's edge is exactly where its fill ends. Increase Contrast also adds a
+the soft shadow that lifts the island off the desktop, and the blur of the
+desktop around the open island: with either on, the island's edge is exactly
+where its fill ends. Increase Contrast also adds a
 border, drawn inside the outline so the island's footprint does not change.
 *Test: "Increase Contrast adds a border and drops the blur".*
 
