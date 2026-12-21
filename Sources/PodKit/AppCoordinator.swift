@@ -20,6 +20,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     /// The defaults key that turns the blur behind the open island off.
     private static let backdropBlurKey = "BackdropBlur"
 
+    /// The defaults key that turns swiping the island open and closed off.
+    private static let swipeGesturesKey = "SwipeGestures"
+
     private lazy var presenceObserver = SystemPresenceObserver(
         readsSpaceKind: windowing.usesPrivateWindowServerAPI
     )
@@ -43,6 +46,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         UserDefaults.standard.register(defaults: [
             Self.hapticFeedbackKey: true,
             Self.backdropBlurKey: true,
+            Self.swipeGesturesKey: true,
         ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         buildPanels()
@@ -98,11 +102,14 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             onChange: { [weak self] inside in
                 self?.controller.setPointerInside(inside)
                 if inside {
-                    self?.tapForPointer()
+                    self?.tap()
                 }
             },
             onClickOutside: { [weak self] in
                 self?.dismissOnClickElsewhere()
+            },
+            onSwipe: { [weak self] delta, phase in
+                self?.swipe(by: delta, phase: phase)
             }
         )
     }
@@ -279,9 +286,16 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         controller.dismiss(quickly: true)
     }
 
-    /// The trackpad's side of the hover lift: a light tap as the pointer
-    /// reaches the island. Hardware without haptics ignores it.
-    private func tapForPointer() {
+    private func swipe(by delta: CGSize, phase: IslandSwipe.Phase) {
+        guard UserDefaults.standard.bool(forKey: Self.swipeGesturesKey) else { return }
+        if controller.swipe(by: delta, phase: phase) {
+            tap()
+        }
+    }
+
+    /// A light tap on the trackpad, as the pointer reaches the island and as a
+    /// swipe takes effect. Hardware without haptics ignores it.
+    private func tap() {
         guard UserDefaults.standard.bool(forKey: Self.hapticFeedbackKey) else { return }
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
