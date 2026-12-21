@@ -28,13 +28,14 @@ public enum PresentationReason: Equatable, Sendable {
 public enum SystemEvent: Equatable, Sendable {
     case mediaChanged
     case volumeChanged
+    case brightnessChanged
     case batteryLow
     case powerSourceChanged
 
     /// Whether the event is a level changing, which the island shows in place
     /// of its usual content.
     public var isLevel: Bool {
-        self == .volumeChanged
+        self == .volumeChanged || self == .brightnessChanged
     }
 }
 

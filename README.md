@@ -59,7 +59,7 @@ Control-Option-Space to summon it from the keyboard.
 None. Pod reads no configuration from the environment. The one thing it fetches
 from the network is a Spotify track's cover, from the address Spotify gives.
 User preferences live in `UserDefaults` under the app's own domain,
-`dev.yorha.pod`. Eight switches decide how far the island reaches, what opens it
+`dev.yorha.pod`. Nine switches decide how far the island reaches, what opens it
 and what you see and feel:
 
 | Key | Default | Effect |
@@ -71,6 +71,7 @@ and what you see and feel:
 | `SwipeGestures` | `YES` | With the pointer on the island, swipes it open with two fingers down and closed with two fingers up. Sideways changes the track: left for the next, right for the one before. |
 | `HapticFeedback` | `YES` | Gives a light trackpad tap as the pointer reaches the island, and as a swipe takes effect. |
 | `ShowVolumeChanges` | `YES` | Shows the volume on the island when it changes. macOS still shows its own display as well. |
+| `ShowBrightnessChanges` | `YES` | The same for the built-in display's brightness, when you change it rather than the light sensor. Uses the undocumented DisplayServices framework. |
 | `BackdropBlur` | `YES` | Softly blurs the desktop around the open island. Needs `UsePrivateWindowServerAPI`, and stays off under Reduce Transparency and Increase Contrast. |
 
 ```bash
@@ -86,9 +87,9 @@ Automation. A locally built copy is asked about again after each rebuild.
 Local only for now. `Scripts/build-app.sh` assembles `dist/Pod.app` and ad-hoc
 signs it, which is enough to run it here. Real signing and notarisation are not
 wired up, so Gatekeeper will want a first-run approval on any other machine.
-With `UsePrivateWindowServerAPI` on, Pod uses undocumented CoreGraphics calls
-and is not eligible for the Mac App Store; turn it off for a public-API-only
-build.
+With `UsePrivateWindowServerAPI` or `ShowBrightnessChanges` on, Pod uses
+undocumented calls and is not eligible for the Mac App Store; turn both off to
+keep to public API.
 
 ## Documentation
 

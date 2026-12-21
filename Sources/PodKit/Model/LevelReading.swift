@@ -4,6 +4,7 @@ import Foundation
 public struct LevelReading: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case volume(isMuted: Bool)
+        case brightness
     }
 
     public var kind: Kind
@@ -24,6 +25,7 @@ public struct LevelReading: Equatable, Sendable {
     public var name: String {
         switch kind {
         case .volume: "Volume"
+        case .brightness: "Brightness"
         }
     }
 
@@ -39,6 +41,8 @@ public struct LevelReading: Equatable, Sendable {
         case .volume where percent < 34: "speaker.wave.1.fill"
         case .volume where percent < 67: "speaker.wave.2.fill"
         case .volume: "speaker.wave.3.fill"
+        case .brightness where percent < 50: "sun.min.fill"
+        case .brightness: "sun.max.fill"
         }
     }
 
@@ -49,6 +53,7 @@ public struct LevelReading: Equatable, Sendable {
     var event: SystemEvent {
         switch kind {
         case .volume: .volumeChanged
+        case .brightness: .brightnessChanged
         }
     }
 }

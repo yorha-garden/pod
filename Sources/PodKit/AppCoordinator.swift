@@ -23,6 +23,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private lazy var volume = VolumeMonitor { [weak self] reading in
         self?.controller.showLevel(reading)
     }
+    private lazy var brightness = BrightnessMonitor { [weak self] reading in
+        self?.controller.showLevel(reading)
+    }
     private let windowing = IslandWindowing(defaults: .standard)
 
     /// The defaults key that turns the tap under a resting pointer off.
@@ -36,6 +39,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
 
     /// The defaults key that turns showing volume changes off.
     private static let showsVolumeKey = "ShowVolumeChanges"
+
+    /// The defaults key that turns showing brightness changes off, and with it
+    /// Pod's use of the private DisplayServices framework.
+    private static let showsBrightnessKey = "ShowBrightnessChanges"
 
     private lazy var presenceObserver = SystemPresenceObserver(
         readsSpaceKind: windowing.usesPrivateWindowServerAPI
@@ -62,6 +69,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             Self.backdropBlurKey: true,
             Self.swipeGesturesKey: true,
             Self.showsVolumeKey: true,
+            Self.showsBrightnessKey: true,
         ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         controller.onSkip = { [weak self] command in
@@ -79,6 +87,12 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         if UserDefaults.standard.bool(forKey: Self.showsVolumeKey) {
             volume.start()
         }
+        followBrightness()
+    }
+
+    private func followBrightness() {
+        guard UserDefaults.standard.bool(forKey: Self.showsBrightnessKey) else { return }
+        brightness.followBuiltInDisplay()
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
@@ -279,6 +293,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
 
     private func displaysDidChange() {
         layout.geometry = Self.currentGeometry()
+        followBrightness()
         updateRestingTarget()
         setCanvas(layout.geometry.canvasFrame(fitting: layout.islandSize))
         pointerTracker?.region = HoverRegion(island: layout.islandFrame)
