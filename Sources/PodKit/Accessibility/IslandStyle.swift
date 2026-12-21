@@ -250,6 +250,21 @@ public enum MotionTreatment: Equatable, Sendable {
         }
     }
 
+    /// The spring the island follows a swipe on, or springs back on once let
+    /// go, or nothing at all: under Reduce Motion a swipe still opens and
+    /// closes the island, but nothing stretches under the fingers.
+    public func pullSpring(for pull: IslandPull, in state: IslandState) -> SpringCurve? {
+        switch self {
+        case .morph:
+            if pull != .none {
+                return .response(0.5, dampingFraction: 1)
+            }
+            return .response(state.isExpanded ? 0.45 : 0.35, dampingFraction: 1)
+        case .crossFade:
+            return nil
+        }
+    }
+
     /// The dip under a held click, or nothing at all: under Reduce Motion the
     /// island does not move until it opens.
     public var pressDip: SpringCurve? {
