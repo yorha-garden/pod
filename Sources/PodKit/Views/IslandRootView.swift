@@ -105,7 +105,7 @@ public struct IslandRootView: View {
         // its own spring.
         .animation(motion.shapeAnimation, value: controller.state)
         .animation(controller.style.motion.pressDip?.animation, value: isDipped)
-        .animation(controller.style.motion.hoverLift?.animation, value: isLifted)
+        .animation(controller.style.motion.hoverLift(lifting: isLifted)?.animation, value: isLifted)
         .modifier(SurfaceAccessibility(surface: surface, value: stateDescription))
         .onChange(of: focus) { _, latest in
             // Tells the dismiss timer that someone is holding focus.
@@ -246,7 +246,7 @@ public struct IslandRootView: View {
     private var isLifted: Bool {
         controller.hasPointerInside
             && !controller.state.isExpanded
-            && controller.style.motion.hoverLift != nil
+            && controller.style.motion.allowsGeometryMorph
     }
 
     private var castsShadow: Bool {

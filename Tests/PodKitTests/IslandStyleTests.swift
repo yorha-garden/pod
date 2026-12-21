@@ -84,10 +84,19 @@ struct IslandStyleTests {
         let motion = IslandStyle.resolve(for: AccessibilityPreferences(reduceMotion: true)).motion
 
         #expect(motion.motion(for: transition) == .fade(duration: 0.12))
-        #expect(motion.hoverLift == nil)
+        #expect(motion.hoverLift(lifting: true) == nil)
+        #expect(motion.hoverLift(lifting: false) == nil)
     }
 
-    @Test("A held click dips the lifted island 8 by 5 points, on a spring that does not bounce")
+    @Test("A click elsewhere sends the island away faster, still without a bounce")
+    func quickClose() {
+        let motion = IslandStyle.resolve(for: .standard).motion
+        let step = IslandTransition(from: .expanded(.hover), to: .hidden, isQuick: true)
+
+        #expect(motion.motion(for: step) == .spring(.response(0.25, dampingFraction: 1)))
+    }
+
+    @Test("A held click dips the lifted island 8 by 5 points, on a soft spring")
     func pressDip() {
         let motion = IslandStyle.resolve(for: .standard).motion
 
@@ -97,7 +106,7 @@ struct IslandStyleTests {
         #expect(HoverLift.standard.height - HoverLift.pressed.height == 5)
         #expect(HoverLift.outset(lifted: false, pressed: true) == .none)
 
-        #expect(motion.pressDip?.overshoots == false)
+        #expect(motion.pressDip == .bounce(duration: 0.6, bounce: 0.35))
     }
 
     @Test("Reduce Motion drops the dip as well as the lift")
@@ -117,11 +126,12 @@ struct IslandStyleTests {
         #expect(reduced.motion(for: opening).contentEntrance == ContentEntrance(scale: 1, blur: 0))
     }
 
-    @Test("Without Reduce Motion the pointer gets a short springy lift")
+    @Test("The pointer gets a short springy lift, which settles back almost without a bounce")
     func hoverLiftWithoutReduceMotion() {
         let motion = IslandStyle.resolve(for: .standard).motion
 
-        #expect(motion.hoverLift == .bounce(duration: 0.35, bounce: 0.3))
+        #expect(motion.hoverLift(lifting: true) == .bounce(duration: 0.35, bounce: 0.45))
+        #expect(motion.hoverLift(lifting: false) == .bounce(duration: 0.35, bounce: 0.05))
         #expect(HoverLift.standard.width > 0 && HoverLift.standard.height > 0)
     }
 
