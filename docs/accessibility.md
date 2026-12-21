@@ -236,6 +236,15 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
   the island".*
 - **Closed by clicking elsewhere.** A click anywhere but the island closes an
   open island, like any other transient surface.
+- **A swipe is only ever a shortcut.** With the pointer on the island, two
+  fingers down open it and two fingers up close it. Everything a swipe does, a
+  click, the hotkey and Escape do too. It takes effect only near the end of its
+  travel, and letting go earlier undoes it. Opening this way is announced like
+  a click. Under Reduce Motion the swipe still works, but nothing stretches,
+  blurs or shades under the fingers. The `SwipeGestures` switch turns it off.
+  *Tests: "Swipes", "A swipe opens the island like a click, and says so",
+  "A swipe let go early changes nothing", "Under Reduce Motion the island does
+  not follow the fingers".*
 
 ---
 
@@ -269,7 +278,13 @@ any release:
    below the open island: the click reaches that window, and the island
    closes. With `ExpandIslandOnHover` set, resting opens it after a beat, and
    sweeping across quickly does not.
-8. **Full screen and the lock screen.** Put an app in full screen: the island is
+8. **Swipe.** With the pointer on the notch, pull down slowly with two fingers:
+   the island stretches after them. Let go early: it springs back. Pull further:
+   it opens, with a tap. Swipe up slowly on the open island: it shortens, blurs
+   and darkens from the top, then closes. Scroll the window just below the
+   island: Pod does nothing. Turn natural scrolling off and repeat: the
+   directions still follow the fingers.
+9. **Full screen and the lock screen.** Put an app in full screen: the island is
    still at the notch. Lock the screen: the island is gone, unless
    `ShowIslandOnLockScreen` is set, in which case it is there and typing still
    goes to the password field.

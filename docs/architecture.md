@@ -39,6 +39,9 @@ GlobalHotKey ───────────┘                   └─▶ an
    AppCoordinator ──▶ PointerTracker.region (HoverRegion over the island)
                   └─▶ grows the canvas if the island outgrows it
 
+PointerTracker ──▶ AppCoordinator ──▶ IslandController.swipe
+                                              └─▶ IslandSwipe ──▶ pull ──▶ PullEffect (views)
+
 SystemPresenceObserver (lock, user switch, sleep, Space kind)
         └─▶ IslandWindowing.panelsBelongOnScreen ──▶ order the panels in / out
 ```
@@ -72,7 +75,7 @@ setup is asserted in tests without a window. `IslandWindowing` decides from
 ## Why the pure core
 
 `NotchGeometry`, `IslandStyle`, `AnnouncementCoalescer`, `DismissPolicy`,
-`IslandWindowing`, `HoverRegion` and `LowBatteryWarning` are value types with
+`IslandWindowing`, `HoverRegion`, `IslandSwipe` and `LowBatteryWarning` are value types with
 no framework dependencies. That is not purity for its own
 sake — it is what lets the suite cover the cases that are painful to reproduce
 by hand: an external display with no camera housing, content larger than the
