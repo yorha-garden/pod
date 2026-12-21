@@ -79,16 +79,16 @@ struct BackdropBlurView: NSViewRepresentable {
         }
 
         /// Solid at the top centre, ramping to clear at the left, right and
-        /// bottom edges. A point per pixel is plenty for a ramp this soft.
+        /// bottom edges. A pixel per point is plenty for a ramp this soft.
         private func mask(for size: CGSize) -> CGImage? {
             let width = Int(size.width.rounded(.up))
             let height = Int(size.height.rounded(.up))
             var pixels = [UInt8](repeating: 0, count: width * height * 4)
 
             for y in 0..<height {
-                let fromBottom = Self.ramp(CGFloat(height - y) / feather)
+                let fromBottom = min(CGFloat(height - y) / feather, 1)
                 for x in 0..<width {
-                    let fromSide = Self.ramp(CGFloat(min(x, width - x)) / feather)
+                    let fromSide = min(CGFloat(min(x, width - x)) / feather, 1)
                     pixels[(y * width + x) * 4 + 3] = UInt8(fromBottom * fromSide * 255)
                 }
             }
@@ -108,13 +108,6 @@ struct BackdropBlurView: NSViewRepresentable {
                     intent: .defaultIntent
                 )
             }
-        }
-
-        /// Slow off the edge: even a small radius is plainly blurred, so a
-        /// straight ramp would show where it starts.
-        private static func ramp(_ distance: CGFloat) -> CGFloat {
-            let t = min(max(distance, 0), 1)
-            return t * t * t
         }
     }
 }

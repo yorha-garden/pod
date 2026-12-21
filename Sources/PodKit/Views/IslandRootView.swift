@@ -144,7 +144,10 @@ public struct IslandRootView: View {
         let size = layout.geometry.backdropBlurSize(behind: open)
         let isShown = controller.state.isExpanded && controller.style.background == .material
 
-        return BackdropBlurView(radius: 36, feather: NotchGeometry.backdropBlurFeather)
+        return BackdropBlurView(
+            radius: NotchGeometry.backdropBlurRadius,
+            feather: NotchGeometry.backdropBlurFeather
+        )
             .frame(width: size.width, height: size.height)
             .opacity(isShown ? 1 : 0)
             .animation(

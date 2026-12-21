@@ -79,17 +79,24 @@ public struct NotchGeometry: Equatable, Sendable {
 
     // MARK: The blur behind the open island
 
-    /// How far past the island the blur keeps its full strength.
-    public static let backdropBlurOutset: CGFloat = 12
-    /// How far past that it takes to fade to nothing.
-    public static let backdropBlurFeather: CGFloat = 60
+    /// The blur's radius at its strongest. Barely there on purpose: it takes
+    /// the edge off what is beside the island, and never reads as a panel of
+    /// its own.
+    public static let backdropBlurRadius: CGFloat = 2
+    /// How far past the island the blur is gone.
+    public static let backdropBlurReach: CGFloat = 80
+    /// How far in from there it takes to reach full strength. Longer than the
+    /// reach, so the blur is still building where it goes under the island.
+    public static let backdropBlurFeather: CGFloat = 120
 
     /// The size of the blurred area behind an island of a given size. It hangs
     /// from the display's top edge like the island, so it only reaches past it
     /// at the sides and below.
     public func backdropBlurSize(behind island: CGSize) -> CGSize {
-        let margin = Self.backdropBlurOutset + Self.backdropBlurFeather
-        return CGSize(width: island.width + 2 * margin, height: island.height + margin)
+        CGSize(
+            width: island.width + 2 * Self.backdropBlurReach,
+            height: island.height + Self.backdropBlurReach
+        )
     }
 
     /// The smallest the island is drawn in a state, before its content asks
@@ -159,7 +166,7 @@ public struct NotchGeometry: Equatable, Sendable {
 
     /// Room around the island for its shadow, its top ears, the hover lift and
     /// the blur behind it.
-    public static let canvasMargin: CGFloat = backdropBlurOutset + backdropBlurFeather
+    public static let canvasMargin: CGFloat = backdropBlurReach
 
     /// The fixed frame both island panels share: centred on the display,
     /// hanging from its top edge, large enough for the island plus its margin
