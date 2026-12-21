@@ -14,6 +14,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     )
     private let windowing = IslandWindowing(defaults: .standard)
 
+    /// The defaults key that turns the tap under a resting pointer off.
+    private static let hapticFeedbackKey = "HapticFeedback"
+
     private lazy var presenceObserver = SystemPresenceObserver(
         readsSpaceKind: windowing.usesPrivateWindowServerAPI
     )
@@ -34,6 +37,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private var lowBatteryWarning = LowBatteryWarning()
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
+        UserDefaults.standard.register(defaults: [Self.hapticFeedbackKey: true])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         buildPanels()
         updateRestingTarget()
@@ -85,6 +89,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         pointerTracker = PointerTracker(
             onChange: { [weak self] inside in
                 self?.controller.setPointerInside(inside)
+                if inside {
+                    self?.tapForPointer()
+                }
             },
             onClickOutside: { [weak self] in
                 self?.dismissOnClickElsewhere()
@@ -261,7 +268,14 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     /// way and leaves on its own timer.
     private func dismissOnClickElsewhere() {
         guard controller.state.isExpanded else { return }
-        controller.dismiss()
+        controller.dismiss(quickly: true)
+    }
+
+    /// The trackpad's side of the hover lift: a light tap as the pointer
+    /// reaches the island. Hardware without haptics ignores it.
+    private func tapForPointer() {
+        guard UserDefaults.standard.bool(forKey: Self.hapticFeedbackKey) else { return }
+        NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
 
     /// Brings the island out, and says so, only for the reading that makes
