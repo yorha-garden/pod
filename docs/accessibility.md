@@ -241,6 +241,12 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
   that names the track and says whether it is playing. Under Reduce Motion the
   covers cross-fade instead of turning over, and the bars are a still waveform.
   *Tests: "A playing track names its state, title and artist".*
+- **A level is a glance, and is spoken once.** A volume change shows for two
+  seconds, six for someone using assistive technology, as a symbol, a name, a bar
+  and a figure; muted is written out. It is announced when it has held still for
+  half a second, so holding a key says only where it ended up. It never takes the
+  focus or closes an open island. Under Reduce Motion the bar jumps to its value.
+  *Tests: "Levels", "Showing a level".*
 - **A swipe is only ever a shortcut.** With the pointer on the island, two
   fingers down open it and two fingers up close it. Everything a swipe does, a
   click, the hotkey and Escape do too. It takes effect only near the end of its

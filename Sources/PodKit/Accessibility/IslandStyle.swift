@@ -265,6 +265,11 @@ public enum MotionTreatment: Equatable, Sendable {
         }
     }
 
+    /// The spring a level's bar moves on, or nil for it to jump to its value.
+    public var levelSpring: SpringCurve? {
+        allowsGeometryMorph ? .response(0.25, dampingFraction: 1) : nil
+    }
+
     /// The spring the controls follow a sideways swipe on, and return on: with
     /// a bounce once it has changed the track, and plainly when it has not.
     public func skipSpring(for skip: SkipPull) -> SpringCurve? {

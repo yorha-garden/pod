@@ -20,6 +20,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             self?.media.updateArtwork(artwork)
         }
     )
+    private lazy var volume = VolumeMonitor { [weak self] reading in
+        self?.controller.showLevel(reading)
+    }
     private let windowing = IslandWindowing(defaults: .standard)
 
     /// The defaults key that turns the tap under a resting pointer off.
@@ -30,6 +33,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
 
     /// The defaults key that turns swiping the island open and closed off.
     private static let swipeGesturesKey = "SwipeGestures"
+
+    /// The defaults key that turns showing volume changes off.
+    private static let showsVolumeKey = "ShowVolumeChanges"
 
     private lazy var presenceObserver = SystemPresenceObserver(
         readsSpaceKind: windowing.usesPrivateWindowServerAPI
@@ -55,6 +61,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             Self.hapticFeedbackKey: true,
             Self.backdropBlurKey: true,
             Self.swipeGesturesKey: true,
+            Self.showsVolumeKey: true,
         ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         controller.onSkip = { [weak self] command in
@@ -69,6 +76,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         // there is its own accessibility problem.
         controller.present(.collapsed(.event(.mediaChanged)))
         players.start()
+        if UserDefaults.standard.bool(forKey: Self.showsVolumeKey) {
+            volume.start()
+        }
     }
 
     public func applicationWillTerminate(_ notification: Notification) {

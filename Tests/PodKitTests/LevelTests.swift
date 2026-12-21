@@ -1,0 +1,113 @@
+import Foundation
+import Testing
+@testable import PodKit
+
+@Suite("Levels")
+struct LevelReadingTests {
+    @Test("A volume is named, shown and spoken in whole percent")
+    func describesVolume() {
+        let reading = LevelReading(.volume(isMuted: false), fraction: 0.5625)
+
+        #expect(reading.value == "56%")
+        #expect(reading.fill == 0.56)
+        #expect(reading.accessibilityDescription == "Volume 56 percent")
+    }
+
+    @Test("Muted says so in words and in its symbol, whatever level is behind it")
+    func muted() {
+        let reading = LevelReading(.volume(isMuted: true), fraction: 0.8)
+
+        #expect(reading.fill == 0)
+        #expect(reading.value == "Muted")
+        #expect(reading.symbolName == "speaker.slash.fill")
+        #expect(reading.accessibilityDescription == "Volume muted")
+    }
+
+    @Test("A reading outside its range is held to it")
+    func clamps() {
+        #expect(LevelReading(.volume(isMuted: false), fraction: 1.2).percent == 100)
+        #expect(LevelReading(.volume(isMuted: false), fraction: -0.1).percent == 0)
+    }
+}
+
+@MainActor
+@Suite("Showing a level")
+struct IslandLevelTests {
+    private let sink = RecordingSink()
+
+    private func makeController(glance: TimeInterval = 0.05) -> IslandController {
+        let controller = IslandController(policy: DismissPolicy(base: 10, glance: glance), sink: sink)
+        controller.levelSettleDelay = 0.05
+        return controller
+    }
+
+    private func volume(_ percent: Int) -> LevelReading {
+        LevelReading(.volume(isMuted: false), fraction: Double(percent) / 100)
+    }
+
+    @Test("A level brings the island out for a glance, and takes it away again")
+    func bringsTheIslandOut() async throws {
+        let controller = makeController()
+        controller.showLevel(volume(40))
+
+        #expect(controller.state == .collapsed(.event(.volumeChanged)))
+        #expect(controller.level == volume(40))
+
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(controller.state == .hidden)
+        #expect(controller.level == nil)
+    }
+
+    @Test("An island already out keeps what it was out for once the level has gone")
+    func leavesTheIslandAsItWas() async throws {
+        let controller = makeController()
+
+        for state in [IslandState.collapsed(.event(.batteryLow)), .expanded(.keyboard)] {
+            controller.present(state)
+            controller.showLevel(volume(40))
+            #expect(controller.state == state)
+            #expect(controller.level == volume(40))
+
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(controller.state == state)
+            #expect(controller.level == nil)
+        }
+    }
+
+    @Test("Opening the island on a level does not leave the level there for good")
+    func openingOnALevel() async throws {
+        let controller = makeController()
+        controller.showLevel(volume(40))
+        controller.expandFromClick()
+        #expect(controller.level == volume(40))
+
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(controller.state.isExpanded)
+        #expect(controller.level == nil)
+    }
+
+    @Test("Holding a volume key is spoken once, where it ends up")
+    func speaksOnceSettled() async throws {
+        let controller = makeController(glance: 1)
+        for percent in stride(from: 10, through: 60, by: 10) {
+            controller.showLevel(volume(percent))
+        }
+        #expect(sink.posted.isEmpty)
+
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(sink.posted.map(\.message) == ["Volume 60 percent"])
+    }
+
+    @Test("A level gets a glance, lengthened for assistive use like any other timeout")
+    func glanceIsLengthened() {
+        let policy = DismissPolicy(base: 4, glance: 2, assistiveMultiplier: 3)
+        func outcome(_ preferences: AccessibilityPreferences) -> DismissPolicy.Outcome {
+            policy.outcome(reason: .event(.volumeChanged), hasKeyboardFocus: false, preferences: preferences)
+        }
+        var assistive = AccessibilityPreferences.standard
+        assistive.screenReaderActive = true
+
+        #expect(outcome(.standard) == .dismiss(after: 2))
+        #expect(outcome(assistive) == .dismiss(after: 6))
+    }
+}

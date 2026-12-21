@@ -32,6 +32,9 @@ public final class IslandController: ObservableObject {
     /// How far a sideways swipe in progress has got toward changing the track.
     @Published public private(set) var skip: SkipPull = .none
 
+    /// A level the user has just changed, for as long as it is shown.
+    @Published public private(set) var level: LevelReading?
+
     /// Called when a sideways swipe changes the track.
     public var onSkip: ((MediaCommand) -> Void)?
 
@@ -56,6 +59,10 @@ public final class IslandController: ObservableObject {
     /// does not open it.
     public var hoverIntentDelay: TimeInterval = 0.25
 
+    /// How long a level must hold still before it is spoken, so holding a key
+    /// down says where it ended up and not every step on the way.
+    public var levelSettleDelay: TimeInterval = 0.5
+
     private var preferences: AccessibilityPreferences
     private let sink: AnnouncementSink
     private var coalescer = AnnouncementCoalescer()
@@ -65,6 +72,8 @@ public final class IslandController: ObservableObject {
     private var isMoving = false
     private var dismissWork: DispatchWorkItem?
     private var hoverWork: DispatchWorkItem?
+    private var levelWork: DispatchWorkItem?
+    private var levelSpeechWork: DispatchWorkItem?
 
     public init(
         preferences: AccessibilityPreferences = .standard,
@@ -120,6 +129,47 @@ public final class IslandController: ObservableObject {
         }
     }
 
+    /// Show a level the user has just changed.
+    ///
+    /// A hidden island comes out for it. One that is already out shows it for
+    /// the same short while, then goes back to what it was out for.
+    public func showLevel(_ reading: LevelReading) {
+        level = reading
+
+        if !state.isVisible || state.isForLevel {
+            present(.collapsed(.event(reading.event)))
+        } else {
+            scheduleLevelEnd()
+            rescheduleDismiss()
+        }
+
+        levelSpeechWork?.cancel()
+        levelSpeechWork = after(levelSettleDelay) { controller in
+            controller.announce(Announcement(reading.accessibilityDescription, priority: .medium))
+        }
+    }
+
+    private func scheduleLevelEnd() {
+        levelWork?.cancel()
+        levelWork = after(policy.levelDuration(preferences: preferences)) { controller in
+            controller.level = nil
+        }
+    }
+
+    private func after(
+        _ delay: TimeInterval,
+        _ action: @escaping @MainActor (IslandController) -> Void
+    ) -> DispatchWorkItem {
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                action(self)
+            }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+        return work
+    }
+
     private func announce(_ announcement: Announcement) {
         if let admitted = coalescer.admit(announcement, at: Date()) {
             sink.post(admitted)
@@ -150,8 +200,21 @@ public final class IslandController: ObservableObject {
         pull = .none
         skip = .none
 
+        let wasForLevel = state.isForLevel
         transition = IslandTransition(from: state, to: newState, isQuick: quickly)
         state = newState
+
+        // An island out only for a level takes it away with itself. One that
+        // has become something else needs the level taken off it.
+        if !newState.isVisible || newState.isForLevel {
+            levelWork?.cancel()
+            levelWork = nil
+        } else if wasForLevel {
+            scheduleLevelEnd()
+        }
+        if !newState.isVisible {
+            level = nil
+        }
     }
 
     /// Called by the view layer as focus enters and leaves the panel.
@@ -182,13 +245,7 @@ public final class IslandController: ObservableObject {
         }
 
         if inside, expandsOnHover, !state.isExpanded {
-            let work = DispatchWorkItem { [weak self] in
-                MainActor.assumeIsolated {
-                    self?.expandFromHover()
-                }
-            }
-            hoverWork = work
-            DispatchQueue.main.asyncAfter(deadline: .now() + hoverIntentDelay, execute: work)
+            hoverWork = after(hoverIntentDelay) { $0.expandFromHover() }
         }
 
         rescheduleDismiss()
@@ -302,13 +359,7 @@ public final class IslandController: ObservableObject {
 
         guard case let .dismiss(after) = outcome else { return }
 
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                self?.dismiss()
-            }
-        }
-        dismissWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + after, execute: work)
+        dismissWork = self.after(after) { $0.dismiss() }
     }
 
     private func cancelPendingDismiss() {
