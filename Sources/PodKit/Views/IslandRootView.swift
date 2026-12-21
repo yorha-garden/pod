@@ -83,19 +83,32 @@ public struct IslandRootView: View {
     /// the hover lift.
     private var island: some View {
         let size = islandSize
-        let outset = HoverLift.outset(lifted: isLifted, pressed: isDipped)
+        let pull = pullEffect
+        let lift = HoverLift.outset(lifted: isLifted, pressed: isDipped)
         let shape = NotchShape(NotchShapeMetrics.metrics(for: controller.state), size: size)
-        // The surface alone takes the lift, so the lift grows the shape
-        // without moving the content or changing the size the island reports —
-        // the pointer region stays still under a pointer that is resting on
-        // the edge.
+        // The surface alone takes the lift and the pull, so they grow the
+        // shape without moving the content or changing the size the island
+        // reports — the pointer region stays still under a pointer that is
+        // resting on the edge.
         let outline = NotchShape(
-            NotchShapeMetrics.metrics(for: controller.state, lifted: isLifted),
-            size: CGSize(width: size.width + outset.width, height: size.height + outset.height)
+            NotchShapeMetrics.metrics(for: controller.state, lifted: isLifted)
+                .growing(top: pull.topRadius, bottom: pull.bottomRadius),
+            size: CGSize(
+                width: size.width + lift.width + pull.width,
+                height: size.height + lift.height + pull.height
+            )
         )
 
         return ZStack(alignment: .top) {
             content
+                .scaleEffect(pull.contentScale, anchor: .top)
+                .blur(radius: pull.contentBlur)
+                .opacity(pull.contentOpacity)
+        }
+        .overlay(alignment: .top) {
+            if controller.state.isExpanded {
+                PullShade(opacity: pull.shade)
+            }
         }
         // On the content, which is the island's size: the container around it
         // is the whole canvas.
@@ -110,11 +123,16 @@ public struct IslandRootView: View {
         .background {
             surfaceBackground(outline)
         }
+        .scaleEffect(x: 1, y: pull.heightScale, anchor: .top)
         // Innermost wins: a step between states moves everything on its
         // spring, the lift and the dip included, so opening from a lifted or
         // pressed island starts where it is. A lift or dip on its own uses
         // its own spring.
         .animation(motion.shapeAnimation, value: controller.state)
+        .animation(
+            controller.style.motion.pullSpring(for: controller.pull, in: controller.state)?.animation,
+            value: controller.pull
+        )
         .animation(controller.style.motion.pressDip?.animation, value: isDipped)
         .animation(controller.style.motion.hoverLift(lifting: isLifted)?.animation, value: isLifted)
         .onChange(of: focus) { _, latest in
@@ -274,6 +292,14 @@ public struct IslandRootView: View {
         }
     }
 
+    // MARK: Swipe
+
+    /// Nothing under Reduce Motion: the swipe works, the island holds still.
+    private var pullEffect: PullEffect {
+        guard controller.style.motion.allowsGeometryMorph else { return .none }
+        return .resolve(controller.pull, in: controller.state)
+    }
+
     // MARK: Hover lift
 
     /// The island grows a few points while the pointer rests on it, before it
@@ -301,6 +327,27 @@ public struct IslandRootView: View {
         case .collapsed: "Collapsed"
         case .expanded: "Expanded"
         }
+    }
+}
+
+/// The shade that falls from the housing over the open content as a swipe
+/// pushes the island back up.
+private struct PullShade: View {
+    let opacity: Double
+
+    var body: some View {
+        RadialGradient(
+            stops: [
+                .init(color: .black.opacity(opacity), location: 0.625),
+                .init(color: .black.opacity(0), location: 1),
+            ],
+            center: .top,
+            startRadius: 0,
+            endRadius: 90
+        )
+        .scaleEffect(x: 1.8, y: 1, anchor: .top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
