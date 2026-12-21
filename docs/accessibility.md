@@ -92,8 +92,8 @@ The springy morph out of the notch is the signature of this kind of UI, and
 also the effect most likely to provoke vestibular symptoms. By default the
 island grows out of the housing on a spring that overshoots a little, and
 shrinks back on one that does not — it never bounces past the housing it is
-returning into. Each state has an explicit size, so it is the island's own
-frame that springs between them, and the content grows into focus from the
+returning into, and goes faster when a click elsewhere sent it away. Each state
+has an explicit size, so it is the island's own frame that springs between them, and the content grows into focus from the
 island's centre as it fades in, and leaves the same way. Reduce Motion replaces all of it with a fade
 in place rather than merely shortening it: no spring, no scale, no travel, the
 shape takes its new size at once, and the hover lift and the press dip are
@@ -102,7 +102,8 @@ gone.
 fades every transition in place and drops the hover lift", "Reduce Motion drops
 the dip as well as the lift", "Content grows into focus from the island's
 centre, and under Reduce Motion only fades", "Opening springs out with a bounce, closing
-settles without one", "The open island is pinned to the housing grown, whatever
+settles without one", "A click elsewhere sends the island away faster, still
+without a bounce", "The open island is pinned to the housing grown, whatever
 its content measures".*
 
 Nothing is ever animated at the window level, for anyone. The island's two
@@ -177,10 +178,20 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
 
 - **Hoverable and persistent.** While the pointer is over the island it is never
   dismissed on a timer — the rule keyboard focus already had, user preference
-  included. Leaving restarts the clock.
+  included.
   *Tests: "The pointer resting on the island holds it open", "A fixed preference
   still yields to the pointer", "The pointer holds an expanded island open past
-  its timeout", "Leaving the island restarts its timeout".*
+  its timeout".*
+- **Gone when the pointer goes.** An island the pointer opened closes as soon as
+  the pointer leaves it. One summoned from the keyboard, or holding the keyboard
+  focus, does not: that is not the pointer's to take away. With assistive
+  technology in use, or a timeout the user chose, leaving restarts the clock
+  instead, because a pointer that slips off is not a decision to close. So does
+  leaving an island an event brought out.
+  *Tests: "The pointer leaving closes an island it opened, at once", "The pointer
+  leaving does not close what the keyboard summoned or holds", "With a screen
+  reader or a chosen timeout, leaving only restarts the clock", "Leaving an
+  island an event brought out restarts its timeout".*
 - **Dismissible.** Control-Option-Space closes it without moving the pointer,
   and so does Escape once the panel has focus.
 - **Not by accident.** By default the pointer never opens the island; a click
@@ -214,9 +225,11 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
 - **Acknowledged, then opened.** While the pointer rests on the island it grows
   a few points, so the pointer is seen to have been noticed; a held click dips
   it back a little, and the release opens it — except under Reduce Motion,
-  where the island does not move until it opens.
-  *Tests: "A held click dips the lifted island 8 by 5 points, on a spring that
-  does not bounce", "Pressing the island only records the press; the release
+  where the island does not move until it opens. The trackpad gives a light tap
+  as the pointer arrives; the `HapticFeedback` switch turns it off.
+  *Tests: "A held click dips the lifted island 8 by 5 points, on a soft spring",
+  "The pointer gets a short springy lift, which settles back almost without a
+  bounce", "Pressing the island only records the press; the release
   is what opens it", "A held click holds off the hover that was about to open
   the island".*
 - **Closed by clicking elsewhere.** A click anywhere but the island closes an
@@ -247,7 +260,9 @@ any release:
    labelled buttons expanded.
 7. **Pointer.** Rest the pointer on the notch: the island lifts and stays
    lifted, but does not open. Press and hold: it dips. Release: it opens at
-   once, and stays for as long as the pointer is on it. Hover while typing in
+   once, and stays for as long as the pointer is on it. Move away: it closes at
+   once. Open it with Control-Option-Space instead, and moving the pointer over
+   it and away leaves it open. Hover while typing in
    another app: the typing still lands there, not in Pod. Click a window just
    below the open island: the click reaches that window, and the island
    closes. With `ExpandIslandOnHover` set, resting opens it after a beat, and
