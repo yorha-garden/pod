@@ -12,6 +12,7 @@ struct NowPlayingTests {
         )
 
         #expect(snapshot.accessibilityDescription == "Playing, Weight of the World, by J'Nique Nicole")
+        #expect(snapshot.artworkDescription == "Artwork for Weight of the World by J'Nique Nicole")
     }
 
     @Test("A paused track says so rather than relying on an icon")
@@ -26,6 +27,7 @@ struct NowPlayingTests {
         let snapshot = NowPlaying(title: "City Ruins", artist: "", isPlaying: true)
 
         #expect(snapshot.accessibilityDescription == "Playing, City Ruins")
+        #expect(snapshot.artworkDescription == "Artwork for City Ruins")
     }
 
     @Test("Play and pause commands move the local snapshot")

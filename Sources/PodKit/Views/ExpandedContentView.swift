@@ -9,6 +9,7 @@ import SwiftUI
 /// itself: nothing is laid out there, and the content starts below it.
 struct ExpandedContentView: View {
     let media: NowPlaying?
+    var artwork: Artwork?
     let battery: BatteryStatus
     let style: IslandStyle
     let housingHeight: CGFloat
@@ -29,22 +30,33 @@ struct ExpandedContentView: View {
     private var details: some View {
         VStack(alignment: .leading, spacing: 10) {
             if let media {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(media.title)
-                        .font(.headline)
+                HStack(spacing: 12) {
+                    ArtworkView(artwork: artwork, size: 56, style: style)
+                        .accessibilityElement()
+                        .accessibilityAddTraits(.isImage)
+                        .accessibilityLabel(media.artworkDescription)
+                        .accessibilityHidden(artwork == nil)
 
-                    if let artist = media.artist, !artist.isEmpty {
-                        Text(artist)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(media.title)
+                            .font(.headline)
+
+                        if let artist = media.artist, !artist.isEmpty {
+                            Text(artist)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                        }
                     }
+                    // Wraps and lets the island grow. A minimumScaleFactor would
+                    // shrink the text instead, which is the wrong trade for
+                    // anyone who set a larger size on purpose.
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(media.accessibilityDescription)
+
+                    PlaybackIndicator(isPlaying: media.isPlaying, style: style)
                 }
-                // Wraps and lets the island grow. A minimumScaleFactor would
-                // shrink the text instead, which is the wrong trade for
-                // anyone who set a larger size on purpose.
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityElement(children: .combine)
-                .accessibilityLabel(media.accessibilityDescription)
 
                 MediaControlsView(
                     snapshot: media,

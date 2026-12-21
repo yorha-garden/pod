@@ -56,8 +56,9 @@ Control-Option-Space to summon it from the keyboard.
 
 ## Environment variables
 
-None. Pod reads no configuration from the environment and talks to no network
-service. User preferences live in `UserDefaults` under the app's own domain,
+None. Pod reads no configuration from the environment. The one thing it fetches
+from the network is a Spotify track's cover, from the address Spotify gives.
+User preferences live in `UserDefaults` under the app's own domain,
 `dev.yorha.pod`. Seven switches decide how far the island reaches, what opens it
 and what you see and feel:
 

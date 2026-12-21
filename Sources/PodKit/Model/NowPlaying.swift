@@ -12,6 +12,12 @@ public struct NowPlaying: Equatable, Sendable {
         self.isPlaying = isPlaying
     }
 
+    /// What a screen reader should hear for the track's cover.
+    public var artworkDescription: String {
+        guard let artist, !artist.isEmpty else { return "Artwork for \(title)" }
+        return "Artwork for \(title) by \(artist)"
+    }
+
     /// Whether this is a different track starting, rather than the same one
     /// pausing or going on.
     public func isNews(after previous: NowPlaying?) -> Bool {
@@ -49,6 +55,10 @@ public enum MediaCommand: Equatable, Sendable {
 public final class NowPlayingStore: ObservableObject {
     @Published public private(set) var snapshot: NowPlaying?
 
+    /// The track's cover. It arrives after the track does; until then the last
+    /// one stays, so the change is a single turn from cover to cover.
+    @Published public private(set) var artwork: Artwork?
+
     private let perform: (MediaCommand) -> Void
 
     public init(initial: NowPlaying? = nil, perform: @escaping (MediaCommand) -> Void = { _ in }) {
@@ -58,6 +68,13 @@ public final class NowPlayingStore: ObservableObject {
 
     public func update(_ snapshot: NowPlaying?) {
         self.snapshot = snapshot
+        if snapshot == nil {
+            artwork = nil
+        }
+    }
+
+    public func updateArtwork(_ artwork: Artwork?) {
+        self.artwork = artwork
     }
 
     /// Applies a command locally, so the button answers at once, then forwards

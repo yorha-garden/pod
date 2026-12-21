@@ -9,12 +9,17 @@ import SwiftUI
 public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private let preferencesObserver = AccessibilityPreferencesObserver()
     private let battery = BatteryMonitor()
-    private lazy var media = NowPlayingStore { [weak self] command in
+    private lazy var media: NowPlayingStore = NowPlayingStore { [weak self] command in
         self?.players.send(command)
     }
-    private lazy var players = MusicPlayerMonitor { [weak self] track in
-        self?.mediaDidChange(to: track)
-    }
+    private lazy var players: MusicPlayerMonitor = MusicPlayerMonitor(
+        onChange: { [weak self] track in
+            self?.mediaDidChange(to: track)
+        },
+        onArtwork: { [weak self] artwork in
+            self?.media.updateArtwork(artwork)
+        }
+    )
     private let windowing = IslandWindowing(defaults: .standard)
 
     /// The defaults key that turns the tap under a resting pointer off.

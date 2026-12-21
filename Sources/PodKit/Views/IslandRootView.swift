@@ -60,6 +60,7 @@ public struct IslandRootView: View {
             }
         }
         .ignoresSafeArea()
+        .environment(\.animatesPlayback, surface == .content)
         // The island is black — the housing grown — so it is drawn in the
         // dark appearance whatever the system's, and `.primary` text on it is
         // light.
@@ -220,6 +221,7 @@ public struct IslandRootView: View {
 
         return CollapsedContentView(
             media: media.snapshot,
+            artwork: media.artwork,
             battery: battery.status,
             style: controller.style,
             housingWidth: geometry.housingSize.width,
@@ -240,6 +242,7 @@ public struct IslandRootView: View {
 
         return ExpandedContentView(
             media: media.snapshot,
+            artwork: media.artwork,
             battery: battery.status,
             style: controller.style,
             housingHeight: geometry.housingSize.height,
@@ -270,6 +273,7 @@ public struct IslandRootView: View {
                 }
         }
         .hidden()
+        .environment(\.animatesPlayback, false)
         .disabled(true)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
