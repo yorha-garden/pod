@@ -106,6 +106,71 @@ struct IslandSwipeTests {
         #expect(swipe.handle(delta: .zero, phase: .ended, state: .hidden) == .ignored)
     }
 
+    // MARK: Sideways
+
+    private func sideways(_ points: CGFloat) -> CGSize { CGSize(width: points, height: 0) }
+
+    private func skipping(_ state: IslandState, _ steps: [CGFloat], canSkip: Bool = true) -> [IslandSwipe.Outcome] {
+        var swipe = IslandSwipe()
+        _ = swipe.handle(delta: .zero, phase: .began, state: state, canSkip: canSkip)
+        var results = steps.map {
+            swipe.handle(delta: sideways($0), phase: .changed, state: state, canSkip: canSkip)
+        }
+        results.append(swipe.handle(delta: .zero, phase: .ended, state: state, canSkip: canSkip))
+        return results
+    }
+
+    @Test("Sideways changes the track on letting go: left for the next, right for the one before")
+    func sidewaysSkips() {
+        for state in [open, collapsed] {
+            let left = skipping(state, Array(repeating: -5, count: 40))
+            #expect(left.last == .skip(.next))
+            #expect(left.filter { $0 == .skip(.next) }.count == 1)
+            #expect(skipping(state, Array(repeating: 5, count: 40)).last == .skip(.previous))
+        }
+    }
+
+    @Test("A sideways swipe let go early, or eased back, changes nothing")
+    func sidewaysReleased() {
+        #expect(skipping(open, [-3, -3]).last == .released)
+        #expect(skipping(open, Array(repeating: -5, count: 20) + [6]).last == .released)
+    }
+
+    @Test("Resting at the point of no return does not flicker")
+    func armingHasSlack() {
+        let results = skipping(open, Array(repeating: -5, count: 20) + [1])
+        guard case let .skipping(eased) = results[results.count - 2] else {
+            Issue.record("expected a pull")
+            return
+        }
+
+        #expect(eased.progress < 1)
+        #expect(eased.isArmed)
+    }
+
+    @Test("There is nothing to skip on a hidden island, or with no track")
+    func nothingToSkip() {
+        #expect(skipping(.hidden, [-9, -9, -9]).allSatisfy { $0 == .ignored })
+        #expect(skipping(open, [-9, -9, -9], canSkip: false).allSatisfy { $0 == .ignored })
+    }
+
+    @Test("Turning a sideways swipe upward closes the island, and does not also skip")
+    func sidewaysTurnedUp() {
+        var swipe = IslandSwipe()
+        _ = swipe.handle(delta: .zero, phase: .began, state: open, canSkip: true)
+        for _ in 0..<10 {
+            _ = swipe.handle(delta: sideways(-5), phase: .changed, state: open, canSkip: true)
+        }
+        var results: [IslandSwipe.Outcome] = []
+        for _ in 0..<60 {
+            results.append(swipe.handle(delta: down(-5), phase: .changed, state: open, canSkip: true))
+        }
+        results.append(swipe.handle(delta: .zero, phase: .ended, state: open, canSkip: true))
+
+        #expect(results.contains(.close))
+        #expect(!results.contains(.skip(.next)))
+    }
+
     // MARK: How it shows
 
     @Test("Pushed back up, the open island shortens and its content blurs, fades and darkens")
@@ -183,6 +248,28 @@ struct IslandControllerSwipeTests {
         #expect(controller.state == .hidden)
     }
 
+    @Test("A sideways swipe taps once when it is far enough, then skips once and says so")
+    func swipeSkips() {
+        let sink = RecordingSink()
+        let controller = IslandController(sink: sink)
+        var skipped: [MediaCommand] = []
+        controller.onSkip = { skipped.append($0) }
+        controller.present(.expanded(.hover))
+
+        controller.swipe(by: .zero, phase: .began, canSkip: true)
+        let taps = (0..<40).filter { _ in
+            controller.swipe(by: CGSize(width: -5, height: 0), phase: .changed, canSkip: true)
+        }
+        #expect(taps.count == 1)
+        #expect(skipped.isEmpty)
+
+        controller.swipe(by: .zero, phase: .ended, canSkip: true)
+        #expect(skipped == [.next])
+        #expect(!controller.skip.isPulling)
+        #expect(controller.state.isExpanded)
+        #expect(sink.posted.last?.message == "Next track")
+    }
+
     @Test("Under Reduce Motion the island does not follow the fingers")
     func reduceMotionHoldsStill() {
         let reduced = IslandStyle.resolve(for: AccessibilityPreferences(reduceMotion: true)).motion
@@ -190,5 +277,6 @@ struct IslandControllerSwipeTests {
 
         #expect(!reduced.allowsGeometryMorph)
         #expect(reduced.pullSpring(for: pull, in: .hidden) == nil)
+        #expect(reduced.skipSpring(for: .none) == nil)
     }
 }

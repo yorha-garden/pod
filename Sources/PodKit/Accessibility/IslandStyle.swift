@@ -265,6 +265,22 @@ public enum MotionTreatment: Equatable, Sendable {
         }
     }
 
+    /// The spring the controls follow a sideways swipe on, and return on: with
+    /// a bounce once it has changed the track, and plainly when it has not.
+    public func skipSpring(for skip: SkipPull) -> SpringCurve? {
+        switch self {
+        case .morph:
+            if skip.isPulling {
+                return .response(0.5, dampingFraction: 1)
+            }
+            return skip.isArmed
+                ? .bounce(duration: 0.45, bounce: 0.4)
+                : .response(0.25, dampingFraction: 1)
+        case .crossFade:
+            return nil
+        }
+    }
+
     /// The dip under a held click, or nothing at all: under Reduce Motion the
     /// island does not move until it opens.
     public var pressDip: SpringCurve? {

@@ -29,6 +29,12 @@ public final class IslandController: ObservableObject {
     /// How far a swipe in progress has pulled the island.
     @Published public private(set) var pull: IslandPull = .none
 
+    /// How far a sideways swipe in progress has got toward changing the track.
+    @Published public private(set) var skip: SkipPull = .none
+
+    /// Called when a sideways swipe changes the track.
+    public var onSkip: ((MediaCommand) -> Void)?
+
     /// Whether the panel stays at the notch while hidden, as something for the
     /// pointer to rest on and click. Set by the app layer from the display:
     /// only where a camera housing gives it somewhere invisible to sit.
@@ -97,11 +103,17 @@ public final class IslandController: ObservableObject {
             coalescer.reset()
         }
 
-        if let announcement, let admitted = coalescer.admit(announcement, at: Date()) {
-            sink.post(admitted)
+        if let announcement {
+            announce(announcement)
         }
 
         rescheduleDismiss()
+    }
+
+    private func announce(_ announcement: Announcement) {
+        if let admitted = coalescer.admit(announcement, at: Date()) {
+            sink.post(admitted)
+        }
     }
 
     /// - Parameter quickly: shrink faster, because the user has already moved
@@ -126,6 +138,7 @@ public final class IslandController: ObservableObject {
         // Whatever moved the island, a pull on where it was is over.
         swipe.cancel()
         pull = .none
+        skip = .none
 
         transition = IslandTransition(from: state, to: newState, isQuick: quickly)
         state = newState
@@ -200,20 +213,36 @@ public final class IslandController: ObservableObject {
 
     /// Called by the app layer with a two-finger swipe over the island.
     ///
-    /// - Parameter delta: the fingers' movement, positive right and down.
-    /// - Returns: whether this was the moment the swipe took effect.
+    /// - Parameters:
+    ///   - delta: the fingers' movement, positive right and down.
+    ///   - canSkip: whether there is a track for a sideways swipe to change.
+    /// - Returns: whether the swipe has just gone far enough, which is worth a
+    ///   tap under the fingers.
     @discardableResult
-    public func swipe(by delta: CGSize, phase: IslandSwipe.Phase) -> Bool {
-        switch swipe.handle(delta: delta, phase: phase, state: state) {
+    public func swipe(by delta: CGSize, phase: IslandSwipe.Phase, canSkip: Bool = false) -> Bool {
+        switch swipe.handle(delta: delta, phase: phase, state: state, canSkip: canSkip) {
         case .ignored:
             return false
         case let .pulled(latest):
             // The fingers have decided; a hover about to open it no longer does.
             cancelHoverIntent()
             pull = latest
+            skip = .none
             return false
+        case let .skipping(latest):
+            cancelHoverIntent()
+            let wasArmed = skip.isPulling && skip.isArmed
+            pull = .none
+            skip = latest
+            return latest.isArmed && !wasArmed
         case .released:
             pull = .none
+            skip = skip.letGo
+            return false
+        case let .skip(command):
+            skip = skip.letGo
+            onSkip?(command)
+            announce(Announcement(command == .next ? "Next track" : "Previous track", priority: .medium))
             return false
         case .open:
             expandFromClick()

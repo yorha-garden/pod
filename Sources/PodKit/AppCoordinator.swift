@@ -49,6 +49,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             Self.swipeGesturesKey: true,
         ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
+        controller.onSkip = { [weak self] command in
+            self?.media.send(command)
+        }
         buildPanels()
         updateRestingTarget()
         observe()
@@ -288,7 +291,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
 
     private func swipe(by delta: CGSize, phase: IslandSwipe.Phase) {
         guard UserDefaults.standard.bool(forKey: Self.swipeGesturesKey) else { return }
-        if controller.swipe(by: delta, phase: phase) {
+        if controller.swipe(by: delta, phase: phase, canSkip: media.snapshot != nil) {
             tap()
         }
     }

@@ -240,10 +240,13 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
   fingers down open it and two fingers up close it. Everything a swipe does, a
   click, the hotkey and Escape do too. It takes effect only near the end of its
   travel, and letting go earlier undoes it. Opening this way is announced like
-  a click. Under Reduce Motion the swipe still works, but nothing stretches,
+  a click. Sideways changes the track, like the previous and next buttons, and
+  is announced. It waits for the fingers to let go, so it can be eased back out
+  of. Under Reduce Motion the swipe still works, but nothing stretches,
   blurs or shades under the fingers. The `SwipeGestures` switch turns it off.
   *Tests: "Swipes", "A swipe opens the island like a click, and says so",
-  "A swipe let go early changes nothing", "Under Reduce Motion the island does
+  "A swipe let go early changes nothing", "A sideways swipe taps once when it is
+  far enough, then skips once and says so", "Under Reduce Motion the island does
   not follow the fingers".*
 
 ---
@@ -281,7 +284,9 @@ any release:
 8. **Swipe.** With the pointer on the notch, pull down slowly with two fingers:
    the island stretches after them. Let go early: it springs back. Pull further:
    it opens, with a tap. Swipe up slowly on the open island: it shortens, blurs
-   and darkens from the top, then closes. Scroll the window just below the
+   and darkens from the top, then closes. Swipe sideways on the open island: the
+   next or previous button leans over, there is a tap once it has gone far
+   enough, and letting go changes the track. Scroll the window just below the
    island: Pod does nothing. Turn natural scrolling off and repeat: the
    directions still follow the fingers.
 9. **Full screen and the lock screen.** Put an app in full screen: the island is
