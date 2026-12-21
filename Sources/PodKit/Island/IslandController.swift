@@ -50,6 +50,9 @@ public final class IslandController: ObservableObject {
     private var preferences: AccessibilityPreferences
     private let sink: AnnouncementSink
     private var coalescer = AnnouncementCoalescer()
+    /// Set while a new state is being published, when `state` still reads as
+    /// the one being left.
+    private var isMoving = false
     private var dismissWork: DispatchWorkItem?
     private var hoverWork: DispatchWorkItem?
 
@@ -97,21 +100,26 @@ public final class IslandController: ObservableObject {
         rescheduleDismiss()
     }
 
-    public func dismiss() {
+    /// - Parameter quickly: shrink faster, because the user has already moved
+    ///   on to something else.
+    public func dismiss(quickly: Bool = false) {
         cancelPendingDismiss()
         // An explicit dismiss outranks a hover that was about to expand.
         cancelHoverIntent()
 
         guard state.isVisible else { return }
 
-        move(to: .hidden)
+        move(to: .hidden, quickly: quickly)
         hasKeyboardFocus = false
     }
 
     /// The transition is published first, so a view rebuilt for the new state
     /// already knows which way it is going.
-    private func move(to newState: IslandState) {
-        transition = IslandTransition(from: state, to: newState)
+    private func move(to newState: IslandState, quickly: Bool = false) {
+        isMoving = true
+        defer { isMoving = false }
+
+        transition = IslandTransition(from: state, to: newState, isQuick: quickly)
         state = newState
     }
 
@@ -127,14 +135,20 @@ public final class IslandController: ObservableObject {
 
     /// Called by the app layer as the pointer enters and leaves the island.
     ///
-    /// Entering starts the hover intent where hover opens the island; leaving
-    /// cancels it and restarts the dismiss clock. Hovering never takes the keyboard focus — only a click
-    /// or the hotkey does — so typing elsewhere keeps working.
+    /// Entering starts the hover intent where hover opens the island. Leaving
+    /// cancels it, and closes an island the pointer opened; anything else gets
+    /// its dismiss clock restarted. Hovering never takes the keyboard focus —
+    /// only a click or the hotkey does — so typing elsewhere keeps working.
     public func setPointerInside(_ inside: Bool) {
         guard inside != hasPointerInside else { return }
 
         hasPointerInside = inside
         cancelHoverIntent()
+
+        if !inside, closesWhenPointerLeaves {
+            dismiss()
+            return
+        }
 
         if inside, expandsOnHover, !state.isExpanded {
             let work = DispatchWorkItem { [weak self] in
@@ -147,6 +161,21 @@ public final class IslandController: ObservableObject {
         }
 
         rescheduleDismiss()
+    }
+
+    /// Whether the pointer leaving is enough to close the island.
+    ///
+    /// Only for an island the pointer opened: one summoned from the keyboard,
+    /// or holding the keyboard focus, is not the pointer's to take away.
+    /// Someone using assistive technology, or who chose their own timeout,
+    /// keeps the clock instead, because a pointer that slips off is not a
+    /// decision to close.
+    private var closesWhenPointerLeaves: Bool {
+        !isMoving
+            && state == .expanded(.hover)
+            && !hasKeyboardFocus
+            && !preferences.impliesAssistiveUse
+            && policy.userPreference == .automatic
     }
 
     /// Called by the view layer as a click is pressed and released on the
