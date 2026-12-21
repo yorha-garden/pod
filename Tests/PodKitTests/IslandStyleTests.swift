@@ -116,14 +116,35 @@ struct IslandStyleTests {
         #expect(motion.pressDip == nil)
     }
 
-    @Test("Content grows into focus from the island's centre, and under Reduce Motion only fades")
+    @Test("The blur behind the island goes before the island has closed")
+    func backdropFade() {
+        let motion = IslandStyle.resolve(for: .standard).motion
+        let reduced = IslandStyle.resolve(for: AccessibilityPreferences(reduceMotion: true)).motion
+
+        for isQuick in [false, true] {
+            let step = IslandTransition(from: .expanded(.hover), to: .hidden, isQuick: isQuick)
+            guard case let .spring(fade) = motion.backdropFade(for: step),
+                  case let .spring(close) = motion.motion(for: step)
+            else {
+                Issue.record("expected springs")
+                return
+            }
+            #expect(fade.duration < close.duration)
+            #expect(!fade.overshoots)
+            #expect(reduced.backdropFade(for: step) == .fade(duration: 0.12))
+        }
+    }
+
+    @Test("Content comes into focus from the top edge, and under Reduce Motion only fades")
     func contentEntrance() {
         let standard = IslandStyle.resolve(for: .standard).motion
         let reduced = IslandStyle.resolve(for: AccessibilityPreferences(reduceMotion: true)).motion
         let opening = IslandTransition(from: .hidden, to: .expanded(.hover))
 
-        #expect(standard.motion(for: opening).contentEntrance == ContentEntrance(scale: 0.5, blur: 4))
-        #expect(reduced.motion(for: opening).contentEntrance == ContentEntrance(scale: 1, blur: 0))
+        let open = ContentEntrance.expanded(from: 0.565)
+        #expect(standard.motion(for: opening).entrance(open) == ContentEntrance(scale: 0.565, blur: 16))
+        #expect(standard.motion(for: opening).entrance(.collapsed) == ContentEntrance(scale: 1, blur: 10))
+        #expect(reduced.motion(for: opening).entrance(open) == ContentEntrance(scale: 1, blur: 0))
     }
 
     @Test("The pointer gets a short springy lift, which settles back almost without a bounce")

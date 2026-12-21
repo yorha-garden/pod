@@ -20,6 +20,7 @@ public struct IslandRootView: View {
     @ObservedObject private var battery: BatteryMonitor
     @ObservedObject private var layout: IslandLayout
     private let surface: IslandSurface
+    private let blursBackdrop: Bool
 
     @FocusState private var focus: IslandFocus?
     /// Focus for the unseen sizers, kept apart from the island's own.
@@ -30,17 +31,22 @@ public struct IslandRootView: View {
         media: NowPlayingStore,
         battery: BatteryMonitor,
         layout: IslandLayout,
-        surface: IslandSurface = .content
+        surface: IslandSurface = .content,
+        blursBackdrop: Bool = false
     ) {
         self.controller = controller
         self.media = media
         self.battery = battery
         self.layout = layout
         self.surface = surface
+        self.blursBackdrop = blursBackdrop
     }
 
     public var body: some View {
         ZStack(alignment: .top) {
+            if surface == .backdrop, blursBackdrop {
+                backdropBlur
+            }
             if showsIsland {
                 island
             }
@@ -126,6 +132,29 @@ public struct IslandRootView: View {
         }
     }
 
+    /// A soft blur of the desktop around the open island. It keeps the open
+    /// size and only fades, so it never chases the island's edge. Wherever a
+    /// hard edge or less translucency is asked for, it stays away.
+    private var backdropBlur: some View {
+        let open = layout.geometry.islandSize(
+            for: .expanded(.hover),
+            collapsedContent: layout.collapsedContentSize,
+            expandedContentHeight: layout.expandedContentHeight
+        )
+        let size = layout.geometry.backdropBlurSize(behind: open)
+        let isShown = controller.state.isExpanded && controller.style.background == .material
+
+        return BackdropBlurView(radius: 36, feather: NotchGeometry.backdropBlurFeather)
+            .frame(width: size.width, height: size.height)
+            .opacity(isShown ? 1 : 0)
+            .animation(
+                controller.style.motion.backdropFade(for: controller.transition).fadeAnimation,
+                value: isShown
+            )
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     /// The size the island springs toward in the current state.
     private var islandSize: CGSize {
         layout.geometry.islandSize(
@@ -149,11 +178,11 @@ public struct IslandRootView: View {
 
         case .collapsed:
             collapsedContent(onExpand: { controller.expandFromClick() }, onPressChange: reportPress)
-                .transition(motion.transition)
+                .transition(motion.transition(.collapsed))
 
         case .expanded:
             expandedContent(focus: $focus, onCommand: { media.send($0) })
-                .transition(motion.transition)
+                .transition(motion.transition(.expanded(from: geometry.openContentStartingScale)))
         }
     }
 

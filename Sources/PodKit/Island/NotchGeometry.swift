@@ -66,6 +66,32 @@ public struct NotchGeometry: Equatable, Sendable {
     public static let expandedExtraHeight: CGFloat = 142
     public static let expandedMinimumHeight: CGFloat = 175
 
+    /// How wide a housing to imagine on a display without one, so the open
+    /// content has something to grow out of there too.
+    public static let imaginedHousingWidth: CGFloat = 140
+
+    /// The size the open content starts at, as a fraction of its own: what it
+    /// would be if it were as wide as the housing it grows out of.
+    public var openContentStartingScale: CGFloat {
+        let resting = hasHousing ? housingSize.width : Self.imaginedHousingWidth
+        return resting / minimumIslandSize(for: .expanded(.hover)).width
+    }
+
+    // MARK: The blur behind the open island
+
+    /// How far past the island the blur keeps its full strength.
+    public static let backdropBlurOutset: CGFloat = 12
+    /// How far past that it takes to fade to nothing.
+    public static let backdropBlurFeather: CGFloat = 60
+
+    /// The size of the blurred area behind an island of a given size. It hangs
+    /// from the display's top edge like the island, so it only reaches past it
+    /// at the sides and below.
+    public func backdropBlurSize(behind island: CGSize) -> CGSize {
+        let margin = Self.backdropBlurOutset + Self.backdropBlurFeather
+        return CGSize(width: island.width + 2 * margin, height: island.height + margin)
+    }
+
     /// The smallest the island is drawn in a state, before its content asks
     /// for more.
     ///
@@ -131,8 +157,9 @@ public struct NotchGeometry: Equatable, Sendable {
     /// touch the windows.
     public static let minimumCanvasSize = CGSize(width: 640, height: 320)
 
-    /// Room around the island for its shadow, its top ears and the hover lift.
-    public static let canvasMargin: CGFloat = 40
+    /// Room around the island for its shadow, its top ears, the hover lift and
+    /// the blur behind it.
+    public static let canvasMargin: CGFloat = backdropBlurOutset + backdropBlurFeather
 
     /// The fixed frame both island panels share: centred on the display,
     /// hanging from its top edge, large enough for the island plus its margin

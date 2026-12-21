@@ -125,10 +125,10 @@ public enum IslandMotion: Equatable, Sendable {
 
 /// How a state's content comes in and goes out while the island changes.
 ///
-/// Under the morph the content grows out of the island's centre from half
-/// size, coming into focus as it fades in, and leaves the same way, so it
-/// arrives and departs with the shape rather than sliding across it. Under a
-/// fade it only fades.
+/// Under the morph the open content grows down out of the housing, from the
+/// size it would be if it were as wide as the housing, coming into focus as it
+/// fades in; it leaves the same way. The collapsed content stays the size it is
+/// and only loses focus. Under a fade both only fade.
 public struct ContentEntrance: Equatable, Sendable {
     /// The content's scale at the start of its entrance and the end of its exit.
     public var scale: Double
@@ -140,15 +140,21 @@ public struct ContentEntrance: Equatable, Sendable {
         self.blur = blur
     }
 
-    public static let morph = ContentEntrance(scale: 0.5, blur: 4)
+    public static let collapsed = ContentEntrance(scale: 1, blur: 10)
     public static let fade = ContentEntrance(scale: 1, blur: 0)
+
+    /// - Parameter scale: the island's width at rest over its width open.
+    public static func expanded(from scale: Double) -> ContentEntrance {
+        ContentEntrance(scale: scale, blur: 16)
+    }
 }
 
 extension IslandMotion {
-    public var contentEntrance: ContentEntrance {
+    /// The entrance to use under this motion, given the one the morph wants.
+    public func entrance(_ morph: ContentEntrance) -> ContentEntrance {
         switch self {
         case .spring:
-            return .morph
+            return morph
         case .fade:
             return .fade
         }
@@ -226,6 +232,19 @@ public enum MotionTreatment: Equatable, Sendable {
             case .holding:
                 return .spring(timing.settle)
             }
+        case let .crossFade(duration):
+            return .fade(duration: duration)
+        }
+    }
+
+    /// How the blur behind the open island comes and goes: with the island, and
+    /// in two thirds of the time it takes to close, so the blur is never what
+    /// is left on screen.
+    public func backdropFade(for transition: IslandTransition) -> IslandMotion {
+        switch self {
+        case let .morph(timing):
+            let close = transition.isQuick ? timing.quickClose : timing.close
+            return .spring(.response(close.duration * 2 / 3, dampingFraction: 1))
         case let .crossFade(duration):
             return .fade(duration: duration)
         }
