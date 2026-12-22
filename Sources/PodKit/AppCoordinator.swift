@@ -30,6 +30,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private lazy var brightness = BrightnessMonitor { [weak self] reading in
         self?.controller.showLevel(reading)
     }
+    private lazy var levelKeys = LevelKeyTap { [weak self] key in
+        self?.handle(key) ?? false
+    }
     private let windowing = IslandWindowing(defaults: .standard)
 
     /// The defaults key that turns the tap under a resting pointer off.
@@ -47,6 +50,14 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     /// The defaults key that turns showing brightness changes off, and with it
     /// Pod's use of the private DisplayServices framework.
     private static let showsBrightnessKey = "ShowBrightnessChanges"
+
+    /// The defaults key that leaves the volume and brightness keys, and the
+    /// display of what they change, to macOS.
+    private static let takesLevelKeysKey = "TakeLevelKeys"
+
+    /// Set once macOS has asked for the permission the keys need, so that a
+    /// refusal is not met with the same question at every launch.
+    private static let hasAskedForLevelKeysKey = "HasAskedForLevelKeys"
 
     private lazy var presenceObserver = SystemPresenceObserver(
         readsSpaceKind: windowing.usesPrivateWindowServerAPI
@@ -76,6 +87,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             Self.swipeGesturesKey: true,
             Self.showsVolumeKey: true,
             Self.showsBrightnessKey: true,
+            Self.takesLevelKeysKey: true,
         ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         controller.onSkip = { [weak self] command in
@@ -93,6 +105,33 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         // Always followed, for the open island's volume row.
         volume.start()
         followBrightness()
+        startLevelKeys()
+    }
+
+    private func startLevelKeys() {
+        let defaults = UserDefaults.standard
+        guard defaults.bool(forKey: Self.takesLevelKeysKey) else { return }
+
+        levelKeys.start(asks: !defaults.bool(forKey: Self.hasAskedForLevelKeysKey))
+        defaults.set(true, forKey: Self.hasAskedForLevelKeysKey)
+    }
+
+    /// Changes a level and shows it, or leaves the key to macOS: where Pod
+    /// would not show the result, and where there is nothing it can change.
+    private func handle(_ key: LevelKey) -> Bool {
+        let presence = presenceObserver.presence
+        guard !presence.isScreenLocked, presence.isSessionActive else { return false }
+
+        let isVolume = switch key.action {
+        case .volumeUp, .volumeDown, .mute: true
+        case .brightnessUp, .brightnessDown: false
+        }
+        guard UserDefaults.standard.bool(forKey: isVolume ? Self.showsVolumeKey : Self.showsBrightnessKey) else {
+            return false
+        }
+        guard let reading = isVolume ? volume.apply(key) : brightness.apply(key) else { return false }
+        controller.showLevel(reading)
+        return true
     }
 
     private func followBrightness() {

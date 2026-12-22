@@ -59,7 +59,7 @@ Control-Option-Space to summon it from the keyboard.
 None. Pod reads no configuration from the environment. The one thing it fetches
 from the network is a Spotify track's cover, from the address Spotify gives.
 User preferences live in `UserDefaults` under the app's own domain,
-`dev.yorha.pod`. Nine switches decide how far the island reaches, what opens it
+`dev.yorha.pod`. Ten switches decide how far the island reaches, what opens it
 and what you see and feel:
 
 | Key | Default | Effect |
@@ -70,8 +70,9 @@ and what you see and feel:
 | `ExpandIslandOnHover` | `NO` | Opens the island when the pointer rests on it for 0.25s, not only on a click. |
 | `SwipeGestures` | `YES` | With the pointer on the island, swipes it open with two fingers down and closed with two fingers up. Sideways changes the track: left for the next, right for the one before. |
 | `HapticFeedback` | `YES` | Gives a light trackpad tap as the pointer reaches the island, and as a swipe takes effect. |
-| `ShowVolumeChanges` | `YES` | Shows the volume on the island when it changes. macOS still shows its own display as well. |
+| `ShowVolumeChanges` | `YES` | Shows the volume on the island when it changes. |
 | `ShowBrightnessChanges` | `YES` | The same for the built-in display's brightness, when you change it rather than the light sensor. Uses the undocumented DisplayServices framework. |
+| `TakeLevelKeys` | `YES` | Handles the volume and brightness keys itself, so macOS does not show its own display as well. Needs the Accessibility permission, asked for once; without it both show. |
 | `BackdropBlur` | `YES` | Softly blurs the desktop around the open island. Needs `UsePrivateWindowServerAPI`, and stays off under Reduce Transparency and Increase Contrast. |
 
 ```bash
@@ -80,7 +81,16 @@ defaults write dev.yorha.pod ShowIslandOnLockScreen -bool YES
 
 Pod follows Music and Spotify. macOS asks once per player whether Pod may control
 it; the answer can be changed in System Settings, under Privacy & Security,
-Automation. A locally built copy is asked about again after each rebuild.
+Automation. The volume and brightness keys need Pod to be allowed under
+Accessibility in the same place.
+
+macOS ties these answers to the app's signature, and an ad-hoc signed build gets a
+new one every time. After a rebuild, remove Pod from the Accessibility list and
+add it again, or sign with a certificate of your own to keep them:
+
+```bash
+POD_SIGN_IDENTITY="My Certificate" ./Scripts/build-app.sh
+```
 
 ## Deployment
 

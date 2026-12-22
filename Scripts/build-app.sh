@@ -3,8 +3,8 @@
 # Assembles dist/Pod.app from a build.
 #
 # Pod has no Xcode project, so the bundle is laid out by hand. The result is
-# ad-hoc signed only: it runs locally, and real signing and notarisation are
-# left to whoever ships it.
+# ad-hoc signed unless POD_SIGN_IDENTITY names a certificate: it runs locally,
+# and real signing and notarisation are left to whoever ships it.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -28,10 +28,10 @@ cp "$binary" "${app}/Contents/MacOS/Pod"
 cp Resources/Info.plist "${app}/Contents/Info.plist"
 printf 'APPL????' > "${app}/Contents/PkgInfo"
 
-# Ad-hoc signature, so the panel can take key focus without Gatekeeper
-# prompting again on every rebuild.
-if ! codesign --force --sign - "$app" 2>/dev/null; then
-    echo "warning: ad-hoc signing failed; the app will still run" >&2
+# A certificate keeps the permissions the user has granted across rebuilds; an
+# ad-hoc signature does not, because macOS sees a new app each time.
+if ! codesign --force --sign "${POD_SIGN_IDENTITY:--}" "$app" 2>/dev/null; then
+    echo "warning: signing failed; the app will still run" >&2
 fi
 
 echo "built ${app}"
