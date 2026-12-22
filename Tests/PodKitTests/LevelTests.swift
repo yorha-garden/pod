@@ -4,21 +4,21 @@ import Testing
 
 @Suite("Levels")
 struct LevelReadingTests {
-    @Test("A volume is named, shown and spoken in whole percent")
+    @Test("A volume shows as a bare figure and is spoken in full")
     func describesVolume() {
         let reading = LevelReading(.volume(isMuted: false), fraction: 0.5625)
 
-        #expect(reading.value == "56%")
+        #expect(reading.value == "56")
         #expect(reading.fill == 0.56)
         #expect(reading.accessibilityDescription == "Volume 56 percent")
     }
 
-    @Test("Muted says so in words and in its symbol, whatever level is behind it")
+    @Test("Muted empties the bar, crosses out the symbol and says so, whatever level is behind it")
     func muted() {
         let reading = LevelReading(.volume(isMuted: true), fraction: 0.8)
 
         #expect(reading.fill == 0)
-        #expect(reading.value == "Muted")
+        #expect(reading.value == "0")
         #expect(reading.symbolName == "speaker.slash.fill")
         #expect(reading.accessibilityDescription == "Volume muted")
     }
@@ -27,7 +27,7 @@ struct LevelReadingTests {
     func describesBrightness() {
         let reading = LevelReading(.brightness, fraction: 0.4375)
 
-        #expect(reading.value == "44%")
+        #expect(reading.value == "44")
         #expect(reading.accessibilityDescription == "Brightness 44 percent")
     }
 
@@ -44,7 +44,7 @@ struct IslandLevelTests {
     private let sink = RecordingSink()
 
     private func makeController(glance: TimeInterval = 0.05) -> IslandController {
-        let controller = IslandController(policy: DismissPolicy(base: 10, glance: glance), sink: sink)
+        let controller = IslandController(policy: DismissPolicy(base: 10, glance: glance, peek: 0.05, idle: 0.05), sink: sink)
         controller.levelSettleDelay = 0.05
         return controller
     }
@@ -76,20 +76,40 @@ struct IslandLevelTests {
         #expect(controller.level?.kind == .brightness)
     }
 
-    @Test("An island already out keeps what it was out for once the level has gone")
+    @Test("A level interrupts a warning, and gives it back; an open island only lends it a row")
     func leavesTheIslandAsItWas() async throws {
         let controller = makeController()
 
         for state in [IslandState.collapsed(.event(.batteryLow)), .expanded(.keyboard)] {
             controller.present(state)
             controller.showLevel(volume(40))
-            #expect(controller.state == state)
+            #expect(controller.state.isExpanded == state.isExpanded)
             #expect(controller.level == volume(40))
 
             try await Task.sleep(for: .milliseconds(300))
             #expect(controller.state == state)
             #expect(controller.level == nil)
         }
+    }
+
+    @Test("Between the music and a level the island draws back into the housing, both ways")
+    func handsOverThroughTheHousing() async throws {
+        let controller = makeController(glance: 0.3)
+        controller.hasRestingTarget = true
+        controller.setMusic(isPlaying: true)
+
+        controller.showLevel(volume(40))
+        #expect(controller.state == .hidden)
+        // A second press on the way does not start it over.
+        controller.showLevel(volume(50))
+
+        try await Task.sleep(for: .milliseconds(400))
+        #expect(controller.state == .collapsed(.event(.volumeChanged)))
+        #expect(controller.level == volume(50))
+
+        try await Task.sleep(for: .milliseconds(900))
+        #expect(controller.state == .collapsed(.nowPlaying))
+        #expect(controller.level == nil)
     }
 
     @Test("Opening the island on a level does not leave the level there for good")

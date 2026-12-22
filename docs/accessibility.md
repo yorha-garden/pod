@@ -236,18 +236,28 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
   the island".*
 - **Closed by clicking elsewhere.** A click anywhere but the island closes an
   open island, like any other transient surface.
-- **Artwork and the playing bars say nothing new.** The open island's cover is an
-  image labelled with its track; collapsed, both are part of the one sentence
-  that names the track and says whether it is playing. Under Reduce Motion the
-  covers cross-fade instead of turning over, and the bars are a still waveform.
-  *Tests: "A playing track names its state, title and artist".*
-- **A level is a glance, and is spoken once.** A change of volume or
-  brightness shows for two seconds, six for someone using assistive technology,
-  as a symbol, a name, a bar and a figure; muted is written out. It is announced
-  when it has held still for half a second, so holding a key says only where it
-  ended up. It never takes the focus or closes an open island. The light sensor
-  changing the brightness is not shown at all. Under Reduce Motion the bar jumps
-  to its value.
+- **Out for as long as the music.** While music plays the collapsed island stays
+  beside the housing, and three seconds into a pause, longer for someone using
+  assistive technology. It hangs two points into the screen, so it covers
+  nothing but menu bar. Escape or a swipe up sends it away until the next track.
+  *Tests: "Staying out for music".*
+- **What moves also has words.** A new track is announced as its name slides out,
+  which stays while the pointer is on it. Collapsed, the cover and the playing
+  bars are one button with one sentence. The play button that takes the bars'
+  place under the pointer is only a shortcut to the one in the open island, and
+  is hidden from VoiceOver. Under Reduce Motion the covers cross-fade, and the
+  bars, the cover and the island hold still.
+  *Tests: "A new track is named for a moment, and said once", "Under the pointer
+  a track's name stays until the pointer leaves".*
+- **The sliders are not only for dragging.** The position and the volume take the
+  arrow keys and VoiceOver's adjust gestures, and speak where they are.
+- **A level is a glance, and is spoken once.** A change of volume or brightness
+  shows for a second and a half, three times that with assistive technology, as
+  a symbol, a name, a bar and a figure. Muted crosses out the symbol, empties the
+  bar, and is spoken as "muted". It is announced when it has held still for half
+  a second, so holding a key says only where it ended up. It never takes the
+  focus or closes an open island. The light sensor changing the brightness is not
+  shown at all. Under Reduce Motion the bar jumps to its value.
   *Tests: "Levels", "Showing a level", "Telling the user's brightness changes from
   the sensor's".*
 - **A swipe is only ever a shortcut.** With the pointer on the island, two
@@ -272,20 +282,21 @@ any release:
 
 1. **VoiceOver, keyboard only.** Unplug the mouse. VO on (Command-F5).
    Control-Option-Space to summon. Confirm: the panel is announced as "Pod",
-   its state is spoken, Tab reaches all three transport controls in order, each
+   its state is spoken, Tab reaches shuffle, the three transport controls, the output and the
+   sliders in order, each
    is announced with its own label, Escape dismisses, and focus returns
    somewhere sensible.
 2. **Reduce Motion.** Switch it on in Accessibility → Display and summon the
    island. Nothing should travel or scale; it should fade in place.
 3. **Reduce Transparency and Increase Contrast.** Put a high-contrast wallpaper
    behind the notch and confirm the text stays legible with each on.
-4. **Larger text.** Raise the system text size and confirm the island grows and
-   nothing clips or is cut off behind the housing.
+4. **Long titles.** Play a track with a long title and artist: both end in an
+   ellipsis clear of the playing bars, and VoiceOver reads them in full.
 5. **External display.** Run with the lid closed on a monitor with no housing,
    and confirm the island still places sensibly at the top centre.
 6. **Accessibility Inspector.** Point it at the panel and confirm the element
    tree matches section 2 — one element collapsed, a container with three
-   labelled buttons expanded.
+   labelled buttons and the sliders expanded.
 7. **Pointer.** Rest the pointer on the notch: the island lifts and stays
    lifted, but does not open. Press and hold: it dips. Release: it opens at
    once, and stays for as long as the pointer is on it. Move away: it closes at

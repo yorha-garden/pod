@@ -4,8 +4,8 @@ import Foundation
 /// The display the island is on, shared with the views, and the size SwiftUI
 /// last laid the island out at, shared back with the app layer.
 ///
-/// SwiftUI owns the island's size — it follows the content, so larger text
-/// grows it — and the app layer owns the windows, so this is where the two
+/// SwiftUI moves the island between the sizes `NotchGeometry` gives for what it
+/// shows, and the app layer owns the windows, so this is where the two
 /// meet: the views read the housing from here to grow out of it, and report
 /// the island's size so the canvas can be kept large enough and the pointer
 /// tracked over the island rather than the whole canvas.
@@ -15,12 +15,6 @@ public final class IslandLayout: ObservableObject {
     /// The island's laid-out size — the destination of any morph in flight,
     /// not a frame partway through it.
     @Published public var islandSize: CGSize = .zero
-
-    /// What the collapsed content measures, and how tall the open content is
-    /// at the open width, measured unseen ahead of time — so a state's size is
-    /// known before the island springs to it.
-    @Published public var collapsedContentSize: CGSize = .zero
-    @Published public var expandedContentHeight: CGFloat = 0
 
     public init(geometry: NotchGeometry) {
         self.geometry = geometry

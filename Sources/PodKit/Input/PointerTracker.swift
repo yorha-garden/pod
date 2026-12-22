@@ -57,6 +57,7 @@ public final class PointerTracker {
     }
 
     private let onChange: (Bool) -> Void
+    private let onMove: (CGPoint?) -> Void
     private let onClickOutside: () -> Void
     private let onSwipe: (CGSize, IslandSwipe.Phase) -> Void
     private var isInside = false
@@ -64,10 +65,12 @@ public final class PointerTracker {
 
     public init(
         onChange: @escaping (Bool) -> Void,
+        onMove: @escaping (CGPoint?) -> Void = { _ in },
         onClickOutside: @escaping () -> Void = {},
         onSwipe: @escaping (CGSize, IslandSwipe.Phase) -> Void = { _, _ in }
     ) {
         self.onChange = onChange
+        self.onMove = onMove
         self.onClickOutside = onClickOutside
         self.onSwipe = onSwipe
 
@@ -135,6 +138,9 @@ public final class PointerTracker {
 
     private func evaluate(_ location: CGPoint) {
         let inside = region.contains(location, wasInside: isInside)
+        if inside || isInside {
+            onMove(inside ? location : nil)
+        }
         guard inside != isInside else { return }
 
         isInside = inside

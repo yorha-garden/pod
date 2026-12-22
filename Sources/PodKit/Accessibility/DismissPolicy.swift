@@ -26,18 +26,26 @@ public struct DismissPolicy: Equatable, Sendable {
     /// Timeout for a level the user has just changed. Shorter, because they
     /// know what they did and only want to see where it landed.
     public var glance: TimeInterval
+    /// How long a new track's name shows.
+    public var peek: TimeInterval
+    /// How long paused music keeps the island out.
+    public var idle: TimeInterval
     /// Applied when the preferences imply assistive use.
     public var assistiveMultiplier: Double
     public var userPreference: UserPreference
 
     public init(
         base: TimeInterval = 4,
-        glance: TimeInterval = 2,
+        glance: TimeInterval = 1.5,
+        peek: TimeInterval = 2,
+        idle: TimeInterval = 3,
         assistiveMultiplier: Double = 3,
         userPreference: UserPreference = .automatic
     ) {
         self.base = base
         self.glance = glance
+        self.peek = peek
+        self.idle = idle
         self.assistiveMultiplier = assistiveMultiplier
         self.userPreference = userPreference
     }
@@ -51,6 +59,11 @@ public struct DismissPolicy: Equatable, Sendable {
         // Keyboard focus and the pointer both mean someone is using the
         // island right now, and neither is ever taken away on a timer.
         let isHeld = hasKeyboardFocus || hasPointerInside
+
+        // There for the music, and gone with it rather than on a timer.
+        if reason == .nowPlaying {
+            return .stayUntilDismissed
+        }
 
         switch userPreference {
         case .never:
@@ -77,18 +90,14 @@ public struct DismissPolicy: Equatable, Sendable {
         }
 
         if case let .event(event) = reason, event.isLevel {
-            return .dismiss(after: levelDuration(preferences: preferences))
+            return .dismiss(after: lengthened(glance, for: preferences))
         }
 
-        return .dismiss(after: base * multiplier(for: preferences))
+        return .dismiss(after: lengthened(base, for: preferences))
     }
 
-    /// How long a level stays on an island that is out for another reason.
-    public func levelDuration(preferences: AccessibilityPreferences) -> TimeInterval {
-        glance * multiplier(for: preferences)
-    }
-
-    private func multiplier(for preferences: AccessibilityPreferences) -> Double {
-        preferences.impliesAssistiveUse ? assistiveMultiplier : 1
+    /// Any of the times above, given the preferences in play.
+    public func lengthened(_ time: TimeInterval, for preferences: AccessibilityPreferences) -> TimeInterval {
+        preferences.impliesAssistiveUse ? time * assistiveMultiplier : time
     }
 }

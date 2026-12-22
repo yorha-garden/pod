@@ -10,6 +10,9 @@ public enum PresentationReason: Equatable, Sendable {
     case hover
     /// The user asked for it — global hotkey, or tabbing into the panel.
     case keyboard
+    /// Music is on. The island stays out for as long as it is, showing the
+    /// cover beside the housing.
+    case nowPlaying
     /// A system event pushed it open without the user asking.
     case event(SystemEvent)
 
@@ -18,7 +21,7 @@ public enum PresentationReason: Equatable, Sendable {
         switch self {
         case .hover, .keyboard:
             return true
-        case .event:
+        case .nowPlaying, .event:
             return false
         }
     }

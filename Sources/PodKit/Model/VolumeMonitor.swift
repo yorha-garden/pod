@@ -8,7 +8,12 @@ import Foundation
 /// device brings along is something the user has just done. A device without a
 /// volume of its own, such as most displays, reports nothing.
 @MainActor
-public final class VolumeMonitor {
+public final class VolumeMonitor: ObservableObject {
+    /// The current output's volume, 0 to 1, or nil where it has none.
+    @Published public private(set) var volume: Double?
+    /// A symbol for the current output: this Mac, headphones, a speaker.
+    @Published public private(set) var outputSymbol = "macbook"
+
     private let onChange: (LevelReading) -> Void
     private var device = AudioDeviceID(kAudioObjectUnknown)
     private var last: LevelReading?
@@ -34,20 +39,49 @@ public final class VolumeMonitor {
         }
         device = latest
         last = reading()
+        volume = current
+        outputSymbol = Self.symbol(for: Self.read(latest, Self.transport))
+    }
+
+    /// Sets the volume, and takes the mute off: a level nobody can hear is not
+    /// what was asked for.
+    public func set(_ volume: Double) {
+        let level = min(max(volume, 0), 1)
+        self.volume = level
+        Self.write(UInt32(0), to: device, Self.mute)
+        Self.write(Float32(level), to: device, Self.volume)
+        // What the user drags on the island is already on the island.
+        last = LevelReading(.volume(isMuted: false), fraction: level)
+    }
+
+    static func symbol(for transport: UInt32?) -> String {
+        switch transport {
+        case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: "headphones"
+        case kAudioDeviceTransportTypeAirPlay: "airplayaudio"
+        case kAudioDeviceTransportTypeHDMI, kAudioDeviceTransportTypeDisplayPort: "display"
+        case kAudioDeviceTransportTypeUSB: "hifispeaker.fill"
+        default: "macbook"
+        }
     }
 
     private func refresh() {
         followDefaultDevice()
+        volume = current
 
         guard let latest = reading(), latest != last else { return }
         last = latest
         onChange(latest)
     }
 
+    private var current: Double? {
+        let volume: Float32? = Self.read(device, Self.volume)
+        return volume.map(Double.init)
+    }
+
     private func reading() -> LevelReading? {
-        guard let volume: Float32 = Self.read(device, Self.volume) else { return nil }
+        guard let current else { return nil }
         let mute: UInt32? = Self.read(device, Self.mute)
-        return LevelReading(.volume(isMuted: mute == 1), fraction: Double(volume))
+        return LevelReading(.volume(isMuted: mute == 1), fraction: current)
     }
 
     // MARK: Core Audio
@@ -55,6 +89,8 @@ public final class VolumeMonitor {
     private static let defaultOutput = address(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal)
     private static let volume = address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioDevicePropertyScopeOutput)
     private static let mute = address(kAudioDevicePropertyMute, kAudioDevicePropertyScopeOutput)
+
+    private static let transport = address(kAudioDevicePropertyTransportType, kAudioObjectPropertyScopeGlobal)
 
     private static func address(
         _ selector: AudioObjectPropertySelector,
@@ -72,6 +108,16 @@ public final class VolumeMonitor {
         var size = UInt32(MemoryLayout<Value>.size)
         let status = AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value)
         return status == noErr ? value : nil
+    }
+
+    private static func write<Value: BitwiseCopyable>(
+        _ value: Value,
+        to object: AudioObjectID,
+        _ address: AudioObjectPropertyAddress
+    ) {
+        var address = address
+        var value = value
+        AudioObjectSetPropertyData(object, &address, 0, nil, UInt32(MemoryLayout<Value>.size), &value)
     }
 
     /// Core Audio calls back on a thread of its own.

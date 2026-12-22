@@ -33,9 +33,19 @@ public struct NotchShapeMetrics: Equatable, Sendable {
     /// Open: softer corners in proportion to the larger surface.
     public static let expanded = NotchShapeMetrics(topCornerRadius: 17.5, bottomCornerRadius: 36)
 
-    public static func metrics(for state: IslandState, lifted: Bool = false) -> NotchShapeMetrics {
+    /// Hanging down to name a track: in between, like its size.
+    public static let peek = NotchShapeMetrics(topCornerRadius: 10, bottomCornerRadius: 20)
+
+    public static func metrics(
+        for state: IslandState,
+        lifted: Bool = false,
+        isPeeking: Bool = false
+    ) -> NotchShapeMetrics {
         if state.isExpanded {
             return .expanded
+        }
+        if isPeeking {
+            return .peek
         }
         return lifted ? .lifted : .collapsed
     }

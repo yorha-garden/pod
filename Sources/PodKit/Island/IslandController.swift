@@ -35,6 +35,12 @@ public final class IslandController: ObservableObject {
     /// A level the user has just changed, for as long as it is shown.
     @Published public private(set) var level: LevelReading?
 
+    /// Whether the collapsed island is hanging down to name a new track.
+    @Published public private(set) var isPeeking = false
+
+    /// Whether the open island shows its volume slider.
+    @Published public var showsVolume = false
+
     /// Called when a sideways swipe changes the track.
     public var onSkip: ((MediaCommand) -> Void)?
 
@@ -74,6 +80,27 @@ public final class IslandController: ObservableObject {
     private var hoverWork: DispatchWorkItem?
     private var levelWork: DispatchWorkItem?
     private var levelSpeechWork: DispatchWorkItem?
+    private var peekWork: DispatchWorkItem?
+    private var idleWork: DispatchWorkItem?
+    /// The second half of a hand-over, waiting for the first.
+    private var handOverWork: DispatchWorkItem?
+    /// What a level interrupted, to go back to after it.
+    private var interrupted: IslandState?
+
+    /// Whether there is music to stay out for.
+    private var hasMusic = false
+    /// Whether the user has sent the island away while music plays. A new
+    /// track brings it back.
+    private var isSentAway = false
+
+    /// Where the island goes when it has nothing else to show.
+    private var restingState: IslandState {
+        hasMusic && !isSentAway ? .collapsed(.nowPlaying) : .hidden
+    }
+
+    /// How long the island takes to draw back into the housing before it comes
+    /// out again showing something else.
+    static let handOverDelay: TimeInterval = 0.3
 
     public init(
         preferences: AccessibilityPreferences = .standard,
@@ -124,23 +151,107 @@ public final class IslandController: ObservableObject {
     public func notify(_ event: SystemEvent, announcing announcement: Announcement) {
         if state.isExpanded {
             announce(announcement)
+        } else if state == .collapsed(.nowPlaying) {
+            announce(announcement)
+            handOver { $0.present(.collapsed(.event(event))) }
         } else {
             present(.collapsed(.event(event)), announcing: announcement)
         }
     }
 
+    /// Whether the collapsed island shows something that shares nothing with
+    /// the music, so that going from one to the other is not a change of size
+    /// but a hand-over.
+    private var showsOtherThanMusic: Bool {
+        guard case let .collapsed(.event(event)) = state else { return false }
+        return event != .mediaChanged
+    }
+
+    /// Told what the player is doing: playing, paused, or nothing at all.
+    ///
+    /// The island stays out for as long as music plays, and a few seconds into
+    /// a pause, which is often a short one.
+    public func setMusic(isPlaying: Bool?) {
+        idleWork?.cancel()
+        idleWork = nil
+
+        switch isPlaying {
+        case true:
+            hasMusic = true
+            if !state.isVisible, handOverWork == nil {
+                settle()
+            }
+        case false where hasMusic:
+            idleWork = after(policy.lengthened(policy.idle, for: preferences)) { $0.endMusic() }
+        default:
+            endMusic()
+        }
+    }
+
+    private func endMusic() {
+        hasMusic = false
+        isSentAway = false
+        if state == .collapsed(.nowPlaying) {
+            // Under the pointer it stays, like anything else. Leaving it takes
+            // the island away.
+            guard !hasPointerInside else { return }
+            move(to: .hidden)
+        }
+    }
+
+    /// Name a new track: the island hangs down for a moment with its title.
+    public func showTrack(announcing announcement: Announcement) {
+        isSentAway = false
+        announce(announcement)
+
+        // Open, the title is already on show; a level is over in a moment.
+        guard !state.isExpanded, !state.isForLevel, handOverWork == nil else { return }
+
+        if state != restingState {
+            settle()
+        }
+        guard state == .collapsed(.nowPlaying) else { return }
+
+        isPeeking = true
+        peekWork?.cancel()
+        peekWork = after(policy.lengthened(policy.peek, for: preferences)) { $0.endPeek() }
+    }
+
+    private func endPeek() {
+        peekWork = nil
+        // Not taken away from under the pointer; it goes when that does.
+        guard !hasPointerInside else { return }
+        isPeeking = false
+    }
+
+    /// Go to rest, wherever that is just now.
+    private func settle() {
+        guard state != restingState else { return }
+        move(to: restingState)
+        rescheduleDismiss()
+    }
+
     /// Show a level the user has just changed.
     ///
-    /// A hidden island comes out for it. One that is already out shows it for
-    /// the same short while, then goes back to what it was out for.
+    /// The collapsed island draws back into the housing first and comes out
+    /// again with the level, then the same way back to what it was showing. An
+    /// open one shows it in a row of its own for the same short while.
     public func showLevel(_ reading: LevelReading) {
-        level = reading
-
-        if !state.isVisible || state.isForLevel {
-            present(.collapsed(.event(reading.event)))
-        } else {
+        if state.isExpanded {
+            level = reading
             scheduleLevelEnd()
             rescheduleDismiss()
+        } else if state.isForLevel || !state.isVisible {
+            level = reading
+            if handOverWork == nil || state.isForLevel {
+                present(.collapsed(.event(reading.event)))
+            }
+        } else {
+            if case .collapsed(.event) = state {
+                interrupted = state
+            }
+            handOver { $0.present(.collapsed(.event(reading.event))) }
+            level = reading
         }
 
         levelSpeechWork?.cancel()
@@ -151,8 +262,28 @@ public final class IslandController: ObservableObject {
 
     private func scheduleLevelEnd() {
         levelWork?.cancel()
-        levelWork = after(policy.levelDuration(preferences: preferences)) { controller in
+        levelWork = after(policy.lengthened(policy.glance, for: preferences)) { controller in
             controller.level = nil
+        }
+    }
+
+    /// Draw back into the housing, then do the next thing. Straight to it where
+    /// there is no housing to draw into, or where nothing should travel.
+    private func handOver(to next: @escaping @MainActor (IslandController) -> Void) {
+        guard hasRestingTarget, style.motion.allowsGeometryMorph else {
+            level = nil
+            next(self)
+            return
+        }
+        move(to: .hidden)
+        handOverWork = after(Self.handOverDelay) { controller in
+            controller.handOverWork = nil
+            // A level changed in the meantime comes first.
+            if let level = controller.level {
+                controller.present(.collapsed(.event(level.event)))
+            } else {
+                next(controller)
+            }
         }
     }
 
@@ -185,8 +316,23 @@ public final class IslandController: ObservableObject {
 
         guard state.isVisible else { return }
 
-        move(to: .hidden, quickly: quickly)
         hasKeyboardFocus = false
+
+        if state.isForLevel, let next = interrupted {
+            interrupted = nil
+            handOver { $0.present(next) }
+            return
+        }
+        if showsOtherThanMusic, restingState.isVisible {
+            handOver { $0.settle() }
+            return
+        }
+        if state == .collapsed(.nowPlaying) {
+            // Nothing sends this one away but the user.
+            isSentAway = true
+        }
+        move(to: restingState, quickly: quickly)
+        rescheduleDismiss()
     }
 
     /// The transition is published first, so a view rebuilt for the new state
@@ -200,6 +346,18 @@ public final class IslandController: ObservableObject {
         pull = .none
         skip = .none
 
+        handOverWork?.cancel()
+        handOverWork = nil
+        if newState != .collapsed(.nowPlaying) {
+            peekWork?.cancel()
+            peekWork = nil
+            isPeeking = false
+        }
+
+        if !newState.isExpanded {
+            showsVolume = false
+        }
+
         let wasForLevel = state.isForLevel
         transition = IslandTransition(from: state, to: newState, isQuick: quickly)
         state = newState
@@ -212,7 +370,7 @@ public final class IslandController: ObservableObject {
         } else if wasForLevel {
             scheduleLevelEnd()
         }
-        if !newState.isVisible {
+        if !newState.isVisible || newState == .collapsed(.nowPlaying) {
             level = nil
         }
     }
@@ -242,6 +400,16 @@ public final class IslandController: ObservableObject {
         if !inside, closesWhenPointerLeaves {
             dismiss()
             return
+        }
+
+        if !inside, !isMoving, state == .collapsed(.nowPlaying) {
+            // What only the pointer was keeping.
+            if isPeeking, peekWork == nil {
+                isPeeking = false
+            }
+            if !hasMusic {
+                settle()
+            }
         }
 
         if inside, expandsOnHover, !state.isExpanded {

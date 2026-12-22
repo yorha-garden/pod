@@ -1,8 +1,8 @@
 import SwiftUI
 
 extension EnvironmentValues {
-    /// Off for the copies of the island that are laid out but never seen, so
-    /// they do not redraw thirty times a second for nobody.
+    /// Off for the backdrop's copy of the island, which is laid out but never
+    /// seen, so it does not redraw thirty times a second for nobody.
     var animatesPlayback: Bool {
         get { self[AnimatesPlaybackKey.self] }
         set { self[AnimatesPlaybackKey.self] = newValue }
@@ -14,42 +14,54 @@ private struct AnimatesPlaybackKey: EnvironmentKey {
     static let defaultValue = true
 }
 
-/// Whether the music is on: bars that move while it plays, a pause sign while
-/// it does not.
+/// Whether the music is on: bars that move while it plays and settle into a
+/// row of dots while it does not, turning from grey into the cover's colour.
 ///
 /// The bars move on their own, not with the sound: Pod does not listen to it.
-/// Under Reduce Motion they are a still waveform.
+/// Under Reduce Motion they hold still at different heights.
 struct PlaybackIndicator: View {
     let isPlaying: Bool
+    let bars: Int
+    let spacing: CGFloat
+    let height: CGFloat
+    let tint: Artwork.Tint?
     let style: IslandStyle
 
     @Environment(\.animatesPlayback) private var animatesPlayback
 
+    private var moves: Bool {
+        isPlaying && animatesPlayback && style.motion.allowsGeometryMorph
+    }
+
     var body: some View {
-        Group {
-            if !isPlaying {
-                Image(systemName: "pause.fill")
-                    .imageScale(.small)
-            } else if !style.motion.allowsGeometryMorph {
-                Image(systemName: "waveform")
-                    .imageScale(.small)
-            } else {
-                TimelineView(.animation(minimumInterval: 1 / 30, paused: !animatesPlayback)) { context in
-                    bars(at: context.date.timeIntervalSinceReferenceDate)
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !moves)) { context in
+            HStack(spacing: spacing) {
+                ForEach(0..<bars, id: \.self) { index in
+                    Capsule()
+                        .fill(color(of: index))
+                        .frame(width: 2, height: barHeight(of: index, at: context.date.timeIntervalSinceReferenceDate))
                 }
             }
         }
-        .frame(width: 18, height: 14)
+        .frame(height: height)
+        .animation(style.motion.allowsGeometryMorph ? .easeOut(duration: 0.25) : nil, value: isPlaying)
         .accessibilityHidden(true)
     }
 
-    private func bars(at time: TimeInterval) -> some View {
-        HStack(spacing: 2) {
-            ForEach(0..<4, id: \.self) { index in
-                Capsule()
-                    .frame(width: 2.5, height: 14 * Self.level(of: index, at: time))
-            }
-        }
+    private func barHeight(of index: Int, at time: TimeInterval) -> CGFloat {
+        guard isPlaying else { return 2 }
+        return max(2, height * Self.level(of: index, at: moves ? time : 0))
+    }
+
+    private func color(of index: Int) -> Color {
+        let grey = Artwork.Tint(red: 0.44, green: 0.44, blue: 0.44)
+        let tint = tint ?? grey
+        let amount = Double(index) / Double(max(bars - 1, 1))
+        return Color(
+            red: grey.red + (tint.red - grey.red) * amount,
+            green: grey.green + (tint.green - grey.green) * amount,
+            blue: grey.blue + (tint.blue - grey.blue) * amount
+        )
     }
 
     /// Two waves of unrelated speed for each bar, so the pattern never seems

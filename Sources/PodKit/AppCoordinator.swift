@@ -18,9 +18,13 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         },
         onArtwork: { [weak self] artwork in
             self?.media.updateArtwork(artwork)
+        },
+        onDetails: { [weak self] details in
+            self?.media.update(position: details.position, isShuffling: details.isShuffling)
         }
     )
     private lazy var volume = VolumeMonitor { [weak self] reading in
+        guard UserDefaults.standard.bool(forKey: Self.showsVolumeKey) else { return }
         self?.controller.showLevel(reading)
     }
     private lazy var brightness = BrightnessMonitor { [weak self] reading in
@@ -55,6 +59,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
 
     private lazy var layout = IslandLayout(geometry: Self.currentGeometry())
 
+    private let pointer = IslandPointer()
+
     private var panel: IslandPanel?
     private var backdrop: IslandBackdropPanel?
     private var space: IslandSpace?
@@ -84,9 +90,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         // there is its own accessibility problem.
         controller.present(.collapsed(.event(.mediaChanged)))
         players.start()
-        if UserDefaults.standard.bool(forKey: Self.showsVolumeKey) {
-            volume.start()
-        }
+        // Always followed, for the open island's volume row.
+        volume.start()
         followBrightness()
     }
 
@@ -110,6 +115,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             media: media,
             battery: battery,
             layout: layout,
+            volume: volume,
+            pointer: pointer,
             surface: .content
         ))
         panel.onCancel = { [weak self] in
@@ -122,6 +129,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             media: media,
             battery: battery,
             layout: layout,
+            volume: volume,
+            pointer: pointer,
             surface: .backdrop,
             blursBackdrop: windowing.usesPrivateWindowServerAPI
                 && UserDefaults.standard.bool(forKey: Self.backdropBlurKey)
@@ -140,6 +149,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
                 if inside {
                     self?.tap()
                 }
+            },
+            onMove: { [weak self] location in
+                self?.trackPointer(at: location)
             },
             onClickOutside: { [weak self] in
                 self?.dismissOnClickElsewhere()
@@ -214,6 +226,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private func apply(_ state: IslandState) {
         updateWindows(for: state, presence: presenceObserver.presence)
 
+        if state.isExpanded {
+            players.refreshDetails()
+        }
         if case .expanded(.keyboard) = state {
             // Summoned from the keyboard, so hand over the focus it asked
             // for — on the next turn, once SwiftUI has built the controls
@@ -330,6 +345,15 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The pointer's place in the canvas, for the controls to light up under.
+    private func trackPointer(at location: CGPoint?) {
+        guard let location, let frame = panel?.frame else {
+            pointer.location = nil
+            return
+        }
+        pointer.location = CGPoint(x: location.x - frame.minX, y: frame.maxY - location.y)
+    }
+
     /// A light tap on the trackpad, as the pointer reaches the island and as a
     /// swipe takes effect. Hardware without haptics ignores it.
     private func tap() {
@@ -342,9 +366,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private func mediaDidChange(to track: NowPlaying?) {
         let previous = media.snapshot
         media.update(track)
+        controller.setMusic(isPlaying: track?.isPlaying)
 
         guard let track, track.isNews(after: previous) else { return }
-        controller.notify(.mediaChanged, announcing: Announcement(track.accessibilityDescription, priority: .medium))
+        controller.showTrack(announcing: Announcement(track.accessibilityDescription, priority: .medium))
     }
 
     /// Brings the island out, and says so, only for the reading that makes

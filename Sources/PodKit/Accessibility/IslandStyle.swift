@@ -106,12 +106,16 @@ public struct HoverLift: Equatable, Sendable {
     /// press is felt before the release opens it.
     public static let pressed = HoverLift(width: 6, height: 1)
 
+    /// With music beside the housing the island opens out further, to make
+    /// room for a larger cover.
+    public static let nowPlaying = HoverLift(width: 21, height: 6)
+
     public static let none = HoverLift(width: 0, height: 0)
 
     /// How far the island's surface reaches past its frame.
-    public static func outset(lifted: Bool, pressed isPressed: Bool) -> HoverLift {
+    public static func outset(lifted: Bool, pressed isPressed: Bool, showsMusic: Bool = false) -> HoverLift {
         guard lifted else { return .none }
-        return isPressed ? .pressed : .standard
+        return isPressed ? .pressed : showsMusic ? .nowPlaying : .standard
     }
 }
 
@@ -263,6 +267,12 @@ public enum MotionTreatment: Equatable, Sendable {
         case .crossFade:
             return nil
         }
+    }
+
+    /// The spring the island hangs down on to name a track, and grows on for
+    /// its volume row.
+    public var peekSpring: SpringCurve? {
+        allowsGeometryMorph ? .bounce(duration: 0.4, bounce: 0.3) : nil
     }
 
     /// The spring a level's bar moves on, or nil for it to jump to its value.
