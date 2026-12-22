@@ -100,12 +100,17 @@ struct IslandLevelTests {
 
         controller.showLevel(volume(40))
         #expect(controller.state == .hidden)
+        // Neither half bounces.
+        let motion = controller.style.motion
+        #expect(motion.motion(for: controller.transition) == .spring(MorphTiming.standard.notice))
+        #expect(!MorphTiming.standard.notice.overshoots)
         // A second press on the way does not start it over.
         controller.showLevel(volume(50))
 
         try await Task.sleep(for: .milliseconds(400))
         #expect(controller.state == .collapsed(.event(.volumeChanged)))
         #expect(controller.level == volume(50))
+        #expect(motion.motion(for: controller.transition) == .spring(MorphTiming.standard.notice))
 
         try await Task.sleep(for: .milliseconds(900))
         #expect(controller.state == .collapsed(.nowPlaying))

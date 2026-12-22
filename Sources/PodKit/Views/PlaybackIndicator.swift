@@ -1,19 +1,5 @@
 import SwiftUI
 
-extension EnvironmentValues {
-    /// Off for the backdrop's copy of the island, which is laid out but never
-    /// seen, so it does not redraw thirty times a second for nobody.
-    var animatesPlayback: Bool {
-        get { self[AnimatesPlaybackKey.self] }
-        set { self[AnimatesPlaybackKey.self] = newValue }
-    }
-}
-
-/// Spelled out, because the `@Entry` macro only ships with full Xcode.
-private struct AnimatesPlaybackKey: EnvironmentKey {
-    static let defaultValue = true
-}
-
 /// Whether the music is on: bars that move while it plays and settle into a
 /// row of dots while it does not, turning from grey into the cover's colour.
 ///
@@ -27,10 +13,10 @@ struct PlaybackIndicator: View {
     let tint: Artwork.Tint?
     let style: IslandStyle
 
-    @Environment(\.animatesPlayback) private var animatesPlayback
+    @Environment(\.isInFocus) private var isInFocus
 
     private var moves: Bool {
-        isPlaying && animatesPlayback && style.motion.allowsGeometryMorph
+        isPlaying && isInFocus && style.motion.allowsGeometryMorph
     }
 
     var body: some View {

@@ -14,6 +14,53 @@ enum IslandNotice: Equatable {
     }
 }
 
+/// A notice, laid against the island's two ends.
+struct NoticeView: View {
+    /// Nil once it is over. The last one stays drawn while it goes.
+    let notice: IslandNotice?
+    let media: NowPlaying?
+    let style: IslandStyle
+    let onExpand: () -> Void
+    let onPressChange: (Bool) -> Void
+
+    @ViewState private var last: IslandNotice?
+
+    var body: some View {
+        Button(action: onExpand) {
+            Color.clear
+                .overlay(alignment: .leading) {
+                    if let latest {
+                        NoticeLabel(notice: latest)
+                            .padding(.leading, 7)
+                    }
+                }
+                .overlay(alignment: .trailing) {
+                    if let latest {
+                        NoticeValue(notice: latest, style: style)
+                            .padding(.trailing, 11.5)
+                    }
+                }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(IslandPressButtonStyle(onPressChange: onPressChange))
+        .accessibilityLabel(
+            [latest?.accessibilityDescription, media?.accessibilityDescription]
+                .compactMap(\.self)
+                .joined(separator: ". ")
+        )
+        .accessibilityHint("Expands Pod. Control Option Space also works.")
+        .onChange(of: notice, initial: true) { _, notice in
+            if let notice {
+                last = notice
+            }
+        }
+    }
+
+    private var latest: IslandNotice? {
+        notice ?? last
+    }
+}
+
 struct NoticeLabel: View {
     let notice: IslandNotice
 
@@ -28,6 +75,7 @@ struct NoticeLabel: View {
                 .font(.system(size: 12, weight: .medium))
                 .kerning(0.1)
                 .lineLimit(1)
+                .fixedSize()
         }
         .foregroundStyle(.white)
     }

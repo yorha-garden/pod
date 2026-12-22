@@ -58,7 +58,7 @@ public struct IslandRootView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
-        .environment(\.animatesPlayback, surface == .content)
+        .environment(\.isInFocus, surface == .content)
         // The island is black — the housing grown — so it is drawn in the
         // dark appearance whatever the system's, and `.primary` text on it is
         // light.
@@ -107,7 +107,7 @@ public struct IslandRootView: View {
             )
         )
 
-        return ZStack(alignment: .top) {
+        return ZStack {
             content
                 .scaleEffect(pull.contentScale, anchor: .top)
                 .blur(radius: pull.contentBlur)
@@ -118,8 +118,9 @@ public struct IslandRootView: View {
                 PullShade(opacity: pull.shade)
             }
         }
-        // On the content, which is the island's size: the container around it
-        // is the whole canvas.
+        // The island's size, sprung with the outline, so the content is laid
+        // out in the island as it is on this frame and not as it will be.
+        .frame(width: size.width, height: size.height)
         .modifier(SurfaceAccessibility(surface: surface, value: stateDescription))
         .opacity(surface == .content ? 1 : 0)
         .allowsHitTesting(surface == .content)
@@ -215,37 +216,49 @@ public struct IslandRootView: View {
         controller.state.isExpanded && (controller.showsVolume || controller.level != nil)
     }
 
-    @ViewBuilder
+    /// What the island holds: everything it can show, of which one is in focus.
+    ///
+    /// They are kept rather than inserted and removed, because a view on its way
+    /// out is no longer laid out: the cover would stay put while the island
+    /// shrank past it. Kept, each fills the island at every size on the way, so
+    /// what lies against an edge travels with that edge, and nothing slides on
+    /// its own. The ones out of focus take no pointer and no keyboard, do not
+    /// redraw, and are not there for VoiceOver.
     private var content: some View {
-        let geometry = layout.geometry
+        let shown = shownContent
 
-        switch controller.state {
-        case .hidden:
-            RestingTargetView(
-                onExpand: { controller.expandFromClick() },
-                onPressChange: reportPress
-            )
-            .frame(width: geometry.housingSize.width, height: geometry.housingSize.height)
+        return ZStack {
+            if shown == .resting {
+                RestingTargetView(
+                    onExpand: { controller.expandFromClick() },
+                    onPressChange: reportPress
+                )
+            }
 
-        case .collapsed:
             CollapsedContentView(
-                notice: notice,
                 media: media.snapshot,
                 artwork: media.artwork,
                 isPeeking: controller.isPeeking,
                 isLifted: isLifted,
                 style: controller.style,
-                size: islandSize,
-                gap: geometry.collapsedGap,
+                earWidth: max((islandSize.width - layout.geometry.collapsedGap) / 2, 0),
                 skip: controller.skip,
                 pointer: pointer,
                 onExpand: { controller.expandFromClick() },
                 onPressChange: reportPress,
                 onCommand: { media.send($0) }
             )
-                .transition(motion.transition(.collapsed))
+            .modifier(ContentFocus(isShown: shown == .music, entrance: .collapsed, motion: motion))
 
-        case .expanded:
+            NoticeView(
+                notice: notice,
+                media: media.snapshot,
+                style: controller.style,
+                onExpand: { controller.expandFromClick() },
+                onPressChange: reportPress
+            )
+            .modifier(ContentFocus(isShown: shown == .notice, entrance: .notice, motion: motion))
+
             ExpandedContentView(
                 media: media.snapshot,
                 artwork: media.artwork,
@@ -263,9 +276,40 @@ public struct IslandRootView: View {
                 onVolume: { volume.set($0) },
                 onToggleVolume: { controller.showsVolume.toggle() }
             )
-                .frame(width: islandSize.width, height: islandSize.height, alignment: .top)
-                .transition(motion.transition(.expanded(from: geometry.openContentStartingScale)))
+            // At its own width whatever the island's is on the way: only the
+            // scale brings it in.
+            .frame(width: openSize.width)
+            .modifier(ContentFocus(
+                isShown: shown == .open,
+                entrance: .expanded(from: openingScale),
+                motion: motion
+            ))
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)
         }
+    }
+
+    private enum ShownContent {
+        case resting, music, notice, open
+    }
+
+    private var shownContent: ShownContent {
+        switch controller.state {
+        case .hidden: .resting
+        case .collapsed: notice == nil ? .music : .notice
+        case .expanded: .open
+        }
+    }
+
+    private var openSize: CGSize {
+        layout.geometry.islandSize(for: .expanded(.hover), withVolume: showsVolumeRow)
+    }
+
+    /// The width the open content starts from and returns to, as a fraction of
+    /// its own: that of the closed island. Next to music that is most of the way
+    /// there already.
+    private var openingScale: CGFloat {
+        guard !controller.state.isExpanded else { return 1 }
+        return min(max(islandSize.width, layout.geometry.collapsedGap) / openSize.width, 1)
     }
 
     private func reportPress(_ pressed: Bool) {

@@ -54,6 +54,23 @@ public final class VolumeMonitor: ObservableObject {
         last = LevelReading(.volume(isMuted: false), fraction: level)
     }
 
+    /// Applies a key. Turning the sound up or down takes the mute off.
+    ///
+    /// - Returns: where that leaves the sound, or nil where the output has no
+    ///   volume to change.
+    public func apply(_ key: LevelKey) -> LevelReading? {
+        guard let current else { return nil }
+
+        if key.action == .mute {
+            guard let mute: UInt32 = Self.read(device, Self.mute) else { return nil }
+            Self.write(UInt32(mute == 1 ? 0 : 1), to: device, Self.mute)
+            last = LevelReading(.volume(isMuted: mute == 0), fraction: current)
+        } else {
+            set(key.moved(from: current))
+        }
+        return last
+    }
+
     static func symbol(for transport: UInt32?) -> String {
         switch transport {
         case kAudioDeviceTransportTypeBluetooth, kAudioDeviceTransportTypeBluetoothLE: "headphones"

@@ -84,6 +84,8 @@ public final class IslandController: ObservableObject {
     private var idleWork: DispatchWorkItem?
     /// The second half of a hand-over, waiting for the first.
     private var handOverWork: DispatchWorkItem?
+    /// Set while either half of a hand-over moves the island.
+    private var isHandingOver = false
     /// What a level interrupted, to go back to after it.
     private var interrupted: IslandState?
 
@@ -275,9 +277,13 @@ public final class IslandController: ObservableObject {
             next(self)
             return
         }
+        isHandingOver = true
+        defer { isHandingOver = false }
         move(to: .hidden)
         handOverWork = after(Self.handOverDelay) { controller in
             controller.handOverWork = nil
+            controller.isHandingOver = true
+            defer { controller.isHandingOver = false }
             // A level changed in the meantime comes first.
             if let level = controller.level {
                 controller.present(.collapsed(.event(level.event)))
@@ -359,7 +365,12 @@ public final class IslandController: ObservableObject {
         }
 
         let wasForLevel = state.isForLevel
-        transition = IslandTransition(from: state, to: newState, isQuick: quickly)
+        transition = IslandTransition(
+            from: state,
+            to: newState,
+            isQuick: quickly,
+            isHandOver: isHandingOver || wasForLevel || newState.isForLevel
+        )
         state = newState
 
         // An island out only for a level takes it away with itself. One that

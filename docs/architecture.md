@@ -8,7 +8,7 @@ Sources/PodKit/            the library — everything with a decision in it
   Island/                  geometry, the panels and their Space, the controller
   Model/                   now playing and the players behind it, battery, levels
   Views/                   SwiftUI, one file per surface
-  Input/                   the global hotkey, the pointer
+  Input/                   the global hotkey, the level keys, the pointer
   AppCoordinator.swift     wiring
 Sources/Pod/Main.swift     the agent entry point, and nothing else
 Tests/PodKitTests/         over PodKit
@@ -31,6 +31,7 @@ MusicPlayerMonitor ─────┤                   ├─▶ state  (Island
   (PlayerBoard) ⇄ NowPlayingStore           │
 VolumeMonitor ──────────┤                   ├─▶ level  (LevelReading, for a glance)
 BrightnessMonitor ──────┤                   │
+LevelKeyTap ────────────┤                   │
 GlobalHotKey ───────────┘                   └─▶ announcements ─▶ VoiceOverSink
                         │
                         ▼
@@ -79,7 +80,7 @@ setup is asserted in tests without a window. `IslandWindowing` decides from
 
 `NotchGeometry`, `IslandStyle`, `AnnouncementCoalescer`, `DismissPolicy`,
 `IslandWindowing`, `HoverRegion`, `IslandSwipe`, `PlayerBoard`,
-`BrightnessChangeFilter` and `LowBatteryWarning` are value types with no
+`BrightnessChangeFilter`, `LevelKey` and `LowBatteryWarning` are value types with no
 framework dependencies. That is not purity for its own sake — it is what lets
 the suite cover the cases that are painful to reproduce by hand: an external
 display with no camera housing, content larger than the screen, a screen reader
@@ -89,7 +90,7 @@ display accessibility settings.
 The AppKit-facing pieces — `IslandPanel`, `IslandSpace`,
 `SystemPresenceObserver`, `PointerTracker`, `AccessibilityPreferencesObserver`,
 `VoiceOverSink`, `BatteryMonitor`, `MusicPlayerMonitor`, `VolumeMonitor`,
-`BrightnessMonitor` — are kept thin for the same reason: there is little in them
+`BrightnessMonitor`, `LevelKeyTap` — are kept thin for the same reason: there is little in them
 left to get wrong.
 
 ## Concurrency

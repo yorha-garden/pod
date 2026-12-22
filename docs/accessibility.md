@@ -29,7 +29,9 @@ only a pointer can touch.
   *Test: "The island never takes the keyboard on the lock screen".*
 - `GlobalHotKey` registers Control-Option-Space through Carbon, which needs no
   accessibility permission. An event tap would need one, and gating the
-  keyboard path behind a permission dialog is backwards.
+  keyboard path behind a permission dialog is backwards. The volume and
+  brightness keys do use one (`LevelKeyTap`), but only to spare the user a second
+  display of the same level: refused, the keys work as they always have.
 - Every control carries an explicit `.focusable()`, so Tab reaches it whether
   or not Full Keyboard Access is switched on.
 - Escape dismisses, through both `cancelOperation` on the panel and the root
@@ -136,28 +138,29 @@ combinations, and "The low state carries a cue that is not colour".*
 
 ## 8. Targets are reachable
 
-Controls are padded to a 44pt floor however small the glyph is drawn, with
-`.contentShape(Rectangle())` so the padding is actually hittable rather than
-decorative. The island's own height never falls below the same floor once it
-shows anything — collapsed, it is a few points taller than the housing on a
-14" display rather than shorter than the floor. Only the invisible resting
-target is the housing's exact size.
+Every control in the open island sits on a 48 by 46 point tile, above the 44pt
+floor however small its glyph is drawn, with `.contentShape(Rectangle())` so the
+tile is hittable rather than decorative. The sliders are thin but take the
+pointer over 24 points.
+
+The collapsed island is the exception, and on purpose. It is out for as long as
+music plays, so it is the housing's height and two points rather than 44, or it
+would hang over the window below. It is hundreds of points wide, and it lies
+against the display's edge, which the pointer cannot overshoot. On a display
+without a housing it keeps the 44pt floor.
 *Tests: "Content shorter than the hit floor still gets a reachable target",
-"Collapsed, the island is at least the housing, and never below the hit
-floor".*
+"Collapsed, the island hangs a sliver below the housing; without one it keeps
+the hit floor".*
 
-## 9. Larger text grows the island, it does not shrink the text
+## 9. Text is cut short only where the whole of it is a step away
 
-The island's size comes from its content as laid out at the user's text size:
-collapsed it is whatever the content measures, open it keeps a fixed width and
-grows downward when the content needs more height, all clamped to the display.
-Text wraps with `.fixedSize(horizontal: false, vertical: true)` and there is
-deliberately no `minimumScaleFactor` anywhere — shrinking text is the wrong
-trade for someone who chose a larger size on purpose.
-*Tests: "Growing content grows the island rather than clipping it",
-"Oversized content is clamped to the display, not grown off-screen", "Larger
-text still grows the open island downward, never wider", "The island's size is
-clamped to the display".*
+The island has a fixed size for each thing it shows, so text does not wrap.
+macOS has no system-wide text size that apps receive, so nothing the user chose
+is being ignored — but a long title does not fit. It ends in an ellipsis, never
+shrinks, and is read in full by VoiceOver, because every label is built from the
+model and not from what is drawn.
+*Tests: "Now playing descriptions", "The island's size is clamped to the
+display".*
 
 ## 10. Nothing readable hides behind the camera housing
 
