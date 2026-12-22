@@ -198,16 +198,21 @@ public struct IslandRootView: View {
             .frame(width: geometry.housingSize.width, height: geometry.housingSize.height)
 
         case .collapsed:
-            collapsedContent(onExpand: { controller.expandFromClick() }, onPressChange: reportPress)
+            collapsedContent(
+                skip: controller.skip,
+                onExpand: { controller.expandFromClick() },
+                onPressChange: reportPress
+            )
                 .transition(motion.transition(.collapsed))
 
         case .expanded:
-            expandedContent(focus: $focus, onCommand: { media.send($0) })
+            expandedContent(skip: controller.skip, focus: $focus, onCommand: { media.send($0) })
                 .transition(motion.transition(.expanded(from: geometry.openContentStartingScale)))
         }
     }
 
     private func collapsedContent(
+        skip: SkipPull = .none,
         onExpand: @escaping () -> Void,
         onPressChange: @escaping (Bool) -> Void
     ) -> some View {
@@ -219,6 +224,7 @@ public struct IslandRootView: View {
             style: controller.style,
             housingWidth: geometry.housingSize.width,
             minimumHeight: geometry.minimumIslandSize(for: .collapsed(.hover)).height,
+            skip: skip,
             onExpand: onExpand,
             onPressChange: onPressChange
         )
@@ -226,6 +232,7 @@ public struct IslandRootView: View {
     }
 
     private func expandedContent(
+        skip: SkipPull = .none,
         focus: FocusState<IslandFocus?>.Binding,
         onCommand: @escaping (MediaCommand) -> Void
     ) -> some View {
@@ -236,6 +243,7 @@ public struct IslandRootView: View {
             battery: battery.status,
             style: controller.style,
             housingHeight: geometry.housingSize.height,
+            skip: skip,
             focus: focus,
             onCommand: onCommand
         )

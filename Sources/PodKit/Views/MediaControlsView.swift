@@ -14,6 +14,7 @@ public enum IslandFocus: Hashable, Sendable {
 struct MediaControlsView: View {
     let snapshot: NowPlaying
     let style: IslandStyle
+    var skip: SkipPull = .none
     @FocusState.Binding var focus: IslandFocus?
     let onCommand: (MediaCommand) -> Void
 
@@ -42,6 +43,12 @@ struct MediaControlsView: View {
         }
     }
 
+    /// A swipe leans the button it stands for in the direction it points.
+    private func offset(for command: MediaCommand) -> CGFloat {
+        guard command == skip.command, style.motion.allowsGeometryMorph else { return 0 }
+        return 3.5 * skip.progress * (command == .next ? 1 : -1)
+    }
+
     private func control(
         stop: IslandFocus,
         command: MediaCommand,
@@ -53,6 +60,8 @@ struct MediaControlsView: View {
         } label: {
             Image(systemName: symbol)
                 .imageScale(.medium)
+                .offset(x: offset(for: command))
+                .animation(style.motion.skipSpring(for: skip)?.animation, value: skip)
                 .frame(minWidth: style.minimumHitTarget, minHeight: style.minimumHitTarget)
                 // Without this the target is the glyph's own bounds, which is
                 // a few points across.

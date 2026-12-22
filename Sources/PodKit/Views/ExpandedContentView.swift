@@ -12,6 +12,7 @@ struct ExpandedContentView: View {
     let battery: BatteryStatus
     let style: IslandStyle
     let housingHeight: CGFloat
+    var skip: SkipPull = .none
     @FocusState.Binding var focus: IslandFocus?
     let onCommand: (MediaCommand) -> Void
 
@@ -48,6 +49,7 @@ struct ExpandedContentView: View {
                 MediaControlsView(
                     snapshot: media,
                     style: style,
+                    skip: skip,
                     focus: $focus,
                     onCommand: onCommand
                 )

@@ -12,6 +12,7 @@ struct CollapsedContentView: View {
     let style: IslandStyle
     let housingWidth: CGFloat
     let minimumHeight: CGFloat
+    var skip: SkipPull = .none
     let onExpand: () -> Void
     var onPressChange: (Bool) -> Void = { _ in }
 
@@ -27,10 +28,12 @@ struct CollapsedContentView: View {
     private var content: some View {
         NotchEarsLayout(gap: housingWidth, minimumHeight: minimumHeight) {
             leading
+                .modifier(SkipCue(command: .previous, skip: skip, style: style))
                 .padding(.leading, 14)
                 .padding(.trailing, 8)
 
             BatteryBadgeView(status: battery, style: style)
+                .modifier(SkipCue(command: .next, skip: skip, style: style))
                 .padding(.leading, 8)
                 .padding(.trailing, 14)
         }
@@ -69,6 +72,34 @@ struct CollapsedContentView: View {
         }
 
         return parts.isEmpty ? "Nothing playing" : parts.joined(separator: ". ")
+    }
+}
+
+/// While a sideways swipe is under way, trades one ear's content for the sign
+/// of what letting go will do. Dim until it is far enough along to do it.
+private struct SkipCue: ViewModifier {
+    let command: MediaCommand
+    let skip: SkipPull
+    let style: IslandStyle
+
+    private var progress: CGFloat {
+        skip.command == command ? skip.progress : 0
+    }
+
+    func body(content: Content) -> some View {
+        let isNext = command == .next
+
+        content
+            .opacity(1 - progress)
+            .overlay(alignment: isNext ? .trailing : .leading) {
+                Image(systemName: isNext ? "forward.fill" : "backward.fill")
+                    .foregroundStyle(skip.isArmed ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .frame(width: 20, height: 20)
+                    .blur(radius: style.motion.allowsGeometryMorph ? 10 * max(0, 0.9 - progress) : 0)
+                    .opacity(progress)
+                    .accessibilityHidden(true)
+            }
+            .animation(style.motion.skipSpring(for: skip)?.animation, value: skip)
     }
 }
 
