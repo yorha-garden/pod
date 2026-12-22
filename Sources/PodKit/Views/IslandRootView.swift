@@ -70,34 +70,39 @@ public struct IslandRootView: View {
         controller.style.motion.motion(for: controller.transition)
     }
 
-    /// The island: one persistent container whose frame is given per state
-    /// and springs between them. That frame is what morphs — the content
-    /// inside it is swapped with a transition and clipped to the outline, and
-    /// the surface is drawn behind it, reaching past it for the hover lift.
+    /// The island: one persistent outline whose size is given per state and
+    /// springs between them, drawn from the top centre of a container that
+    /// never changes. The content is swapped with a transition and clipped to
+    /// the outline, and the surface is drawn behind it, reaching past it for
+    /// the hover lift.
     private var island: some View {
         let size = islandSize
-        let shape = NotchShape(NotchShapeMetrics.metrics(for: controller.state))
-        let outline = NotchShape(NotchShapeMetrics.metrics(for: controller.state, lifted: isLifted))
         let outset = HoverLift.outset(lifted: isLifted, pressed: isDipped)
+        let shape = NotchShape(NotchShapeMetrics.metrics(for: controller.state), size: size)
+        // The surface alone takes the lift, so the lift grows the shape
+        // without moving the content or changing the size the island reports —
+        // the pointer region stays still under a pointer that is resting on
+        // the edge.
+        let outline = NotchShape(
+            NotchShapeMetrics.metrics(for: controller.state, lifted: isLifted),
+            size: CGSize(width: size.width + outset.width, height: size.height + outset.height)
+        )
 
         return ZStack(alignment: .top) {
             content
         }
+        // On the content, which is the island's size: the container around it
+        // is the whole canvas.
+        .modifier(SurfaceAccessibility(surface: surface, value: stateDescription))
         .opacity(surface == .content ? 1 : 0)
         .allowsHitTesting(surface == .content)
-        .frame(width: size.width, height: size.height, alignment: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Clipped to the island before anything goes behind it, so the
         // content never spills past the outline.
         .clipShape(shape)
         .contentShape(shape)
         .background {
-            // The surface is drawn outside the layout, so the lift grows the
-            // shape without moving the content or changing the size the
-            // island reports — the pointer region stays still under a pointer
-            // that is resting on the edge.
             surfaceBackground(outline)
-                .padding(.horizontal, -outset.width / 2)
-                .padding(.bottom, -outset.height)
         }
         // Innermost wins: a step between states moves everything on its
         // spring, the lift and the dip included, so opening from a lifted or
@@ -105,8 +110,7 @@ public struct IslandRootView: View {
         // its own spring.
         .animation(motion.shapeAnimation, value: controller.state)
         .animation(controller.style.motion.pressDip?.animation, value: isDipped)
-        .animation(controller.style.motion.hoverLift?.animation, value: isLifted)
-        .modifier(SurfaceAccessibility(surface: surface, value: stateDescription))
+        .animation(controller.style.motion.hoverLift(lifting: isLifted)?.animation, value: isLifted)
         .onChange(of: focus) { _, latest in
             // Tells the dismiss timer that someone is holding focus.
             if surface == .content {
@@ -246,7 +250,7 @@ public struct IslandRootView: View {
     private var isLifted: Bool {
         controller.hasPointerInside
             && !controller.state.isExpanded
-            && controller.style.motion.hoverLift != nil
+            && controller.style.motion.allowsGeometryMorph
     }
 
     private var castsShadow: Bool {

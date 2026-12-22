@@ -38,24 +38,32 @@ public struct MorphTiming: Equatable, Sendable {
     /// Shrinking back toward the housing. Settles without overshoot, so the
     /// island never bounces past the housing it is returning into.
     public var close: SpringCurve
+    /// Shrinking out of the way of a click that went somewhere else.
+    public var quickClose: SpringCurve
     /// Changing what is shown without growing or shrinking a step.
     public var settle: SpringCurve
-    /// The small lift while the pointer rests on the island.
-    public var hover: SpringCurve
+    /// The small lift as the pointer comes to rest on the island.
+    public var hoverIn: SpringCurve
+    /// Settling back from the lift once the pointer has left.
+    public var hoverOut: SpringCurve
     /// The dip under a held click, and the return from it.
     public var press: SpringCurve
 
     public init(
         open: SpringCurve,
         close: SpringCurve,
+        quickClose: SpringCurve,
         settle: SpringCurve,
-        hover: SpringCurve,
+        hoverIn: SpringCurve,
+        hoverOut: SpringCurve,
         press: SpringCurve
     ) {
         self.open = open
         self.close = close
+        self.quickClose = quickClose
         self.settle = settle
-        self.hover = hover
+        self.hoverIn = hoverIn
+        self.hoverOut = hoverOut
         self.press = press
     }
 
@@ -65,15 +73,18 @@ public struct MorphTiming: Equatable, Sendable {
     /// of rest at 0.6s, which reads as the island springing out of the
     /// housing rather than sliding. Closing is critically damped — the
     /// quickest settle with no overshoot — so the island never bounces past
-    /// the housing it returns into. Holding steps settle a little slower,
-    /// with no overshoot either, the hover lift is short and springy, and
-    /// the dip under a held click is quick and does not bounce.
+    /// the housing it returns into, and quicker still when a click elsewhere
+    /// sent it away. Holding steps settle a little slower, with no overshoot
+    /// either. The hover lift pops up with a clear bounce and settles back
+    /// with next to none, and the dip under a held click is slower and soft.
     public static let standard = MorphTiming(
         open: .bounce(duration: 0.44, bounce: 0.375),
         close: .response(0.4, dampingFraction: 1),
+        quickClose: .response(0.25, dampingFraction: 1),
         settle: .response(0.4875, dampingFraction: 1),
-        hover: .bounce(duration: 0.35, bounce: 0.3),
-        press: .response(0.3, dampingFraction: 1)
+        hoverIn: .bounce(duration: 0.35, bounce: 0.45),
+        hoverOut: .bounce(duration: 0.35, bounce: 0.05),
+        press: .bounce(duration: 0.6, bounce: 0.35)
     )
 }
 
@@ -149,10 +160,14 @@ extension IslandMotion {
 public struct IslandTransition: Equatable, Sendable {
     public var from: IslandState
     public var to: IslandState
+    /// Whether the island is getting out of the way of something else the user
+    /// is already doing, and should shrink faster for it.
+    public var isQuick: Bool
 
-    public init(from: IslandState, to: IslandState) {
+    public init(from: IslandState, to: IslandState, isQuick: Bool = false) {
         self.from = from
         self.to = to
+        self.isQuick = isQuick
     }
 
     public static let none = IslandTransition(from: .hidden, to: .hidden)
@@ -207,7 +222,7 @@ public enum MotionTreatment: Equatable, Sendable {
             case .growing:
                 return .spring(timing.open)
             case .shrinking:
-                return .spring(timing.close)
+                return .spring(transition.isQuick ? timing.quickClose : timing.close)
             case .holding:
                 return .spring(timing.settle)
             }
@@ -227,13 +242,14 @@ public enum MotionTreatment: Equatable, Sendable {
         }
     }
 
-    /// The lift while the pointer rests on the island, or nothing at all.
-    /// Under Reduce Motion the island does not move to acknowledge the
-    /// pointer; the expansion that follows is the acknowledgement.
-    public var hoverLift: SpringCurve? {
+    /// The spring into the lift under a resting pointer, or back out of it, or
+    /// nothing at all. Under Reduce Motion the island does not move to
+    /// acknowledge the pointer; the expansion that follows is the
+    /// acknowledgement.
+    public func hoverLift(lifting: Bool) -> SpringCurve? {
         switch self {
         case let .morph(timing):
-            return timing.hover
+            return lifting ? timing.hoverIn : timing.hoverOut
         case .crossFade:
             return nil
         }

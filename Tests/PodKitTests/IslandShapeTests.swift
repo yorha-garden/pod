@@ -1,4 +1,5 @@
 import CoreGraphics
+import SwiftUI
 import Testing
 @testable import PodKit
 
@@ -128,6 +129,24 @@ struct IslandShapeTests {
 
         #expect(frame == notched.housingRect)
         #expect(notched.islandFrame(forSize: .zero).isNull)
+    }
+
+    @Test("Partway between any two sizes, the outline is centred and touches the top edge")
+    func outlineStaysCentred() {
+        let canvas = CGRect(x: 0, y: 0, width: 640, height: 320)
+        let resting = NotchShape(.collapsed, size: notched.housingSize)
+        let open = NotchShape(.expanded, size: notched.minimumIslandSize(for: .expanded(.hover)))
+
+        for progress in [0, 0.25, 0.5, 1, 1.08] {
+            var shape = resting
+            var step = open.animatableData - resting.animatableData
+            step.scale(by: progress)
+            shape.animatableData += step
+            let bounds = shape.path(in: canvas).boundingRect
+
+            #expect(abs(bounds.midX - canvas.midX) < 0.01)
+            #expect(abs(bounds.minY) < 0.01)
+        }
     }
 
     // MARK: Corners

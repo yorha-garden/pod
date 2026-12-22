@@ -1,3 +1,4 @@
+import Combine
 import Testing
 @testable import PodKit
 
@@ -200,13 +201,78 @@ struct IslandControllerTests {
         #expect(controller.state.isVisible)
     }
 
-    @Test("Leaving the island restarts its timeout")
+    @Test("The pointer leaving closes an island it opened, at once")
+    func leavingClosesWhatThePointerOpened() {
+        let controller = IslandController(sink: RecordingSink())
+
+        controller.setPointerInside(true)
+        controller.expandFromClick()
+        controller.setPointerInside(false)
+
+        #expect(controller.state == .hidden)
+        #expect(!controller.transition.isQuick)
+    }
+
+    @Test("The pointer leaving does not close what the keyboard summoned or holds")
+    func leavingSparesTheKeyboard() {
+        let summoned = IslandController(sink: RecordingSink())
+        summoned.present(.expanded(.keyboard))
+        summoned.setPointerInside(true)
+        summoned.setPointerInside(false)
+        #expect(summoned.state == .expanded(.keyboard))
+
+        let focused = IslandController(sink: RecordingSink())
+        focused.setPointerInside(true)
+        focused.expandFromClick()
+        focused.setKeyboardFocus(true)
+        focused.setPointerInside(false)
+        #expect(focused.state == .expanded(.hover))
+    }
+
+    @Test("With a screen reader or a chosen timeout, leaving only restarts the clock")
+    func leavingKeepsTheClockWhereItMatters() {
+        let assisted = IslandController(
+            preferences: AccessibilityPreferences(screenReaderActive: true),
+            sink: RecordingSink()
+        )
+        let pinned = IslandController(policy: DismissPolicy(userPreference: .never), sink: RecordingSink())
+
+        for controller in [assisted, pinned] {
+            controller.setPointerInside(true)
+            controller.expandFromClick()
+            controller.setPointerInside(false)
+            #expect(controller.state.isExpanded)
+        }
+    }
+
+    @Test("Losing the pointer while a quick close is being published does not restart the close")
+    func leavingDuringACloseKeepsItsPace() {
+        let controller = IslandController(sink: RecordingSink())
+        controller.setPointerInside(true)
+        controller.expandFromClick()
+
+        // The app layer drops the pointer as soon as it hears the island is
+        // going, which is before the controller's own state has changed.
+        var published: [IslandState] = []
+        let subscription = controller.$state.dropFirst().sink { state in
+            published.append(state)
+            controller.setPointerInside(false)
+        }
+        controller.dismiss(quickly: true)
+        subscription.cancel()
+
+        #expect(published == [.hidden])
+        #expect(controller.transition.isQuick)
+    }
+
+    @Test("Leaving an island an event brought out restarts its timeout")
     func leavingRestartsTheTimeout() async throws {
         let controller = IslandController(policy: DismissPolicy(base: 0.05), sink: RecordingSink())
 
-        controller.present(.expanded(.hover))
+        controller.present(.collapsed(.event(.mediaChanged)))
         controller.setPointerInside(true)
         controller.setPointerInside(false)
+        #expect(controller.state.isVisible)
 
         try await Task.sleep(for: .milliseconds(250))
 
