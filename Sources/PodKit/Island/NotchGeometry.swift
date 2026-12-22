@@ -66,6 +66,39 @@ public struct NotchGeometry: Equatable, Sendable {
     public static let expandedExtraHeight: CGFloat = 142
     public static let expandedMinimumHeight: CGFloat = 175
 
+    /// How wide a housing to imagine on a display without one, so the open
+    /// content has something to grow out of there too.
+    public static let imaginedHousingWidth: CGFloat = 140
+
+    /// The size the open content starts at, as a fraction of its own: what it
+    /// would be if it were as wide as the housing it grows out of.
+    public var openContentStartingScale: CGFloat {
+        let resting = hasHousing ? housingSize.width : Self.imaginedHousingWidth
+        return resting / minimumIslandSize(for: .expanded(.hover)).width
+    }
+
+    // MARK: The blur behind the open island
+
+    /// The blur's radius at its strongest. Barely there on purpose: it takes
+    /// the edge off what is beside the island, and never reads as a panel of
+    /// its own.
+    public static let backdropBlurRadius: CGFloat = 2
+    /// How far past the island the blur is gone.
+    public static let backdropBlurReach: CGFloat = 80
+    /// How far in from there it takes to reach full strength. Longer than the
+    /// reach, so the blur is still building where it goes under the island.
+    public static let backdropBlurFeather: CGFloat = 120
+
+    /// The size of the blurred area behind an island of a given size. It hangs
+    /// from the display's top edge like the island, so it only reaches past it
+    /// at the sides and below.
+    public func backdropBlurSize(behind island: CGSize) -> CGSize {
+        CGSize(
+            width: island.width + 2 * Self.backdropBlurReach,
+            height: island.height + Self.backdropBlurReach
+        )
+    }
+
     /// The smallest the island is drawn in a state, before its content asks
     /// for more.
     ///
@@ -131,8 +164,9 @@ public struct NotchGeometry: Equatable, Sendable {
     /// touch the windows.
     public static let minimumCanvasSize = CGSize(width: 640, height: 320)
 
-    /// Room around the island for its shadow, its top ears and the hover lift.
-    public static let canvasMargin: CGFloat = 40
+    /// Room around the island for its shadow, its top ears, the hover lift and
+    /// the blur behind it.
+    public static let canvasMargin: CGFloat = backdropBlurReach
 
     /// The fixed frame both island panels share: centred on the display,
     /// hanging from its top edge, large enough for the island plus its margin

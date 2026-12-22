@@ -109,6 +109,25 @@ struct IslandShapeTests {
         #expect(canvas.minX == canvas.minX.rounded())
     }
 
+    @Test("The canvas has room for the blur behind the open island, whatever its size")
+    func canvasHoldsTheBlur() {
+        for island in [notched.minimumIslandSize(for: .expanded(.hover)), CGSize(width: 700, height: 420)] {
+            let canvas = notched.canvasFrame(fitting: island)
+            let blur = notched.backdropBlurSize(behind: island)
+
+            #expect(blur.width <= canvas.width)
+            #expect(blur.height <= canvas.height)
+        }
+    }
+
+    @Test("The open content starts as wide as the housing it grows out of")
+    func openContentStartsAtTheHousing() {
+        let width = notched.minimumIslandSize(for: .expanded(.hover)).width
+
+        #expect(abs(notched.openContentStartingScale * width - notched.housingSize.width) < 0.001)
+        #expect(external.openContentStartingScale > 0 && external.openContentStartingScale < 1)
+    }
+
     @Test("The canvas grows for an island that outgrows it, and is clamped to the display")
     func canvasGrowsAndClamps() {
         let large = CGSize(width: 900, height: 500)

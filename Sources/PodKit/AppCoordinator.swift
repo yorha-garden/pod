@@ -17,6 +17,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     /// The defaults key that turns the tap under a resting pointer off.
     private static let hapticFeedbackKey = "HapticFeedback"
 
+    /// The defaults key that turns the blur behind the open island off.
+    private static let backdropBlurKey = "BackdropBlur"
+
     private lazy var presenceObserver = SystemPresenceObserver(
         readsSpaceKind: windowing.usesPrivateWindowServerAPI
     )
@@ -37,7 +40,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private var lowBatteryWarning = LowBatteryWarning()
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
-        UserDefaults.standard.register(defaults: [Self.hapticFeedbackKey: true])
+        UserDefaults.standard.register(defaults: [
+            Self.hapticFeedbackKey: true,
+            Self.backdropBlurKey: true,
+        ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         buildPanels()
         updateRestingTarget()
@@ -76,7 +82,9 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             media: media,
             battery: battery,
             layout: layout,
-            surface: .backdrop
+            surface: .backdrop,
+            blursBackdrop: windowing.usesPrivateWindowServerAPI
+                && UserDefaults.standard.bool(forKey: Self.backdropBlurKey)
         ))
 
         self.panel = panel

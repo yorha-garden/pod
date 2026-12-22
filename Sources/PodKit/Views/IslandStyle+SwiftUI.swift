@@ -25,13 +25,24 @@ extension IslandMotion {
         }
     }
 
-    /// How content enters and leaves. The morph grows it out of the island's
-    /// centre, coming into focus as it fades in; the fade carries its own
+    /// An animation for something that only changes its opacity, which is
+    /// welcome under either motion.
+    var fadeAnimation: Animation {
+        switch self {
+        case let .spring(curve):
+            return curve.animation
+        case let .fade(duration):
+            return .easeInOut(duration: duration)
+        }
+    }
+
+    /// How content enters and leaves. The morph scales it from the top edge
+    /// and brings it into focus as it fades in; the fade carries its own
     /// timing, because under a fade the shape has none to lend it.
-    public var transition: AnyTransition {
+    func transition(_ morph: ContentEntrance) -> AnyTransition {
         switch self {
         case .spring:
-            let entrance = contentEntrance
+            let entrance = entrance(morph)
             return .modifier(
                 active: ContentEntranceEffect(scale: entrance.scale, blur: entrance.blur, opacity: 0),
                 identity: ContentEntranceEffect(scale: 1, blur: 0, opacity: 1)
@@ -42,8 +53,8 @@ extension IslandMotion {
     }
 }
 
-/// Scale about the centre, blur and opacity, applied together so one
-/// transition can carry all three.
+/// Scale from the top edge, where the island hangs, with blur and opacity:
+/// applied together so one transition can carry all three.
 struct ContentEntranceEffect: ViewModifier {
     let scale: Double
     let blur: Double
@@ -51,7 +62,7 @@ struct ContentEntranceEffect: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(scale, anchor: .center)
+            .scaleEffect(scale, anchor: .top)
             .blur(radius: blur)
             .opacity(opacity)
     }
