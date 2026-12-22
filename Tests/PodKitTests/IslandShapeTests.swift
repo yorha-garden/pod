@@ -104,14 +104,6 @@ struct IslandShapeTests {
         }
     }
 
-    @Test("The open content starts as wide as the housing it grows out of")
-    func openContentStartsAtTheHousing() {
-        let width = notched.minimumIslandSize(for: .expanded(.hover)).width
-
-        #expect(abs(notched.openContentStartingScale * width - notched.housingSize.width) < 0.001)
-        #expect(external.openContentStartingScale > 0 && external.openContentStartingScale < 1)
-    }
-
     @Test("The canvas grows for an island that outgrows it, and is clamped to the display")
     func canvasGrowsAndClamps() {
         let large = CGSize(width: 900, height: 500)

@@ -73,13 +73,6 @@ public struct NotchGeometry: Equatable, Sendable {
     /// content has something to grow out of there too.
     public static let imaginedHousingWidth: CGFloat = 140
 
-    /// The size the open content starts at, as a fraction of its own: what it
-    /// would be if it were as wide as the housing it grows out of.
-    public var openContentStartingScale: CGFloat {
-        let resting = hasHousing ? housingSize.width : Self.imaginedHousingWidth
-        return resting / minimumIslandSize(for: .expanded(.hover)).width
-    }
-
     // MARK: The blur behind the open island
 
     /// The blur's radius at its strongest. Barely there on purpose: it takes

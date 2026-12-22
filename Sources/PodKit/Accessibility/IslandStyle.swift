@@ -42,6 +42,9 @@ public struct MorphTiming: Equatable, Sendable {
     public var quickClose: SpringCurve
     /// Changing what is shown without growing or shrinking a step.
     public var settle: SpringCurve
+    /// Out of the housing and back into it around a notice. Never past its
+    /// size: a level is read, not watched.
+    public var notice: SpringCurve
     /// The small lift as the pointer comes to rest on the island.
     public var hoverIn: SpringCurve
     /// Settling back from the lift once the pointer has left.
@@ -54,6 +57,7 @@ public struct MorphTiming: Equatable, Sendable {
         close: SpringCurve,
         quickClose: SpringCurve,
         settle: SpringCurve,
+        notice: SpringCurve,
         hoverIn: SpringCurve,
         hoverOut: SpringCurve,
         press: SpringCurve
@@ -62,6 +66,7 @@ public struct MorphTiming: Equatable, Sendable {
         self.close = close
         self.quickClose = quickClose
         self.settle = settle
+        self.notice = notice
         self.hoverIn = hoverIn
         self.hoverOut = hoverOut
         self.press = press
@@ -82,6 +87,7 @@ public struct MorphTiming: Equatable, Sendable {
         close: .response(0.4, dampingFraction: 1),
         quickClose: .response(0.25, dampingFraction: 1),
         settle: .response(0.4875, dampingFraction: 1),
+        notice: .response(0.37, dampingFraction: 1),
         hoverIn: .bounce(duration: 0.35, bounce: 0.45),
         hoverOut: .bounce(duration: 0.35, bounce: 0.05),
         press: .bounce(duration: 0.6, bounce: 0.35)
@@ -145,6 +151,7 @@ public struct ContentEntrance: Equatable, Sendable {
     }
 
     public static let collapsed = ContentEntrance(scale: 1, blur: 10)
+    public static let notice = ContentEntrance(scale: 1, blur: 6)
     public static let fade = ContentEntrance(scale: 1, blur: 0)
 
     /// - Parameter scale: the island's width at rest over its width open.
@@ -173,11 +180,15 @@ public struct IslandTransition: Equatable, Sendable {
     /// Whether the island is getting out of the way of something else the user
     /// is already doing, and should shrink faster for it.
     public var isQuick: Bool
+    /// Whether this is one half of going from one thing shown to another by way
+    /// of the housing.
+    public var isHandOver: Bool
 
-    public init(from: IslandState, to: IslandState, isQuick: Bool = false) {
+    public init(from: IslandState, to: IslandState, isQuick: Bool = false, isHandOver: Bool = false) {
         self.from = from
         self.to = to
         self.isQuick = isQuick
+        self.isHandOver = isHandOver
     }
 
     public static let none = IslandTransition(from: .hidden, to: .hidden)
@@ -228,6 +239,9 @@ public enum MotionTreatment: Equatable, Sendable {
     public func motion(for transition: IslandTransition) -> IslandMotion {
         switch self {
         case let .morph(timing):
+            if transition.isHandOver {
+                return .spring(timing.notice)
+            }
             switch transition.direction {
             case .growing:
                 return .spring(timing.open)

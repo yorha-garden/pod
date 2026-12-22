@@ -134,14 +134,14 @@ private struct TimeRow: View {
     let pointer: IslandPointer
     let onSeek: (TimeInterval) -> Void
 
-    @Environment(\.animatesPlayback) private var animatesPlayback
+    @Environment(\.isInFocus) private var isInFocus
     /// Where it is being dragged to, so the times follow the drag.
     @ViewState private var sought: TimeInterval?
 
     var body: some View {
         TimelineView(.animation(
             minimumInterval: 0.25,
-            paused: !(position?.isPlaying ?? false) || !animatesPlayback
+            paused: !(position?.isPlaying ?? false) || !isInFocus
         )) { context in
             row(elapsed: sought ?? position?.elapsed(at: context.date) ?? 0, duration: position?.duration ?? 0)
         }
