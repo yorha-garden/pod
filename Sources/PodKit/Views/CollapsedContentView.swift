@@ -73,7 +73,7 @@ struct CollapsedContentView: View {
     @ViewBuilder
     private var indicator: some View {
         if media != nil {
-            PlaybackIndicator(isPlaying: isPlaying, bars: 5, spacing: 1.5, height: 12, tint: artwork?.tint, style: style)
+            PlaybackIndicator(isPlaying: isPlaying, bars: 5, spacing: 1.5, height: 12, artwork: artwork, style: style)
                 .scaleEffect(isPeeking ? 1.16 : isLifted ? 1.12 : 1)
                 .opacity(isOverIndicator ? 0 : 1)
                 .modifier(SkipCue(command: .next, skip: skip, style: style))
