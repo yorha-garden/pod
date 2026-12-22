@@ -8,6 +8,7 @@ import SwiftUI
 /// the middle of the island is left empty, the housing's width wide.
 struct CollapsedContentView: View {
     let media: NowPlaying?
+    var artwork: Artwork?
     let battery: BatteryStatus
     let style: IslandStyle
     let housingWidth: CGFloat
@@ -32,7 +33,7 @@ struct CollapsedContentView: View {
                 .padding(.leading, 14)
                 .padding(.trailing, 8)
 
-            BatteryBadgeView(status: battery, style: style)
+            trailing
                 .modifier(SkipCue(command: .next, skip: skip, style: style))
                 .padding(.leading, 8)
                 .padding(.trailing, 14)
@@ -46,8 +47,7 @@ struct CollapsedContentView: View {
     private var leading: some View {
         HStack(spacing: 6) {
             if let media {
-                Image(systemName: media.isPlaying ? "waveform" : "pause.fill")
-                    .imageScale(.small)
+                ArtworkView(artwork: artwork, size: 22, style: style)
 
                 Text(media.title)
                     .font(.callout)
@@ -56,6 +56,16 @@ struct CollapsedContentView: View {
                 Image(systemName: "music.note")
                     .imageScale(.small)
                     .foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var trailing: some View {
+        HStack(spacing: 8) {
+            BatteryBadgeView(status: battery, style: style)
+
+            if let media {
+                PlaybackIndicator(isPlaying: media.isPlaying, style: style)
             }
         }
     }

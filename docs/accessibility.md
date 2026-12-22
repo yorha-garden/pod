@@ -236,6 +236,11 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
   the island".*
 - **Closed by clicking elsewhere.** A click anywhere but the island closes an
   open island, like any other transient surface.
+- **Artwork and the playing bars say nothing new.** The open island's cover is an
+  image labelled with its track; collapsed, both are part of the one sentence
+  that names the track and says whether it is playing. Under Reduce Motion the
+  covers cross-fade instead of turning over, and the bars are a still waveform.
+  *Tests: "A playing track names its state, title and artist".*
 - **A swipe is only ever a shortcut.** With the pointer on the island, two
   fingers down open it and two fingers up close it. Everything a swipe does, a
   click, the hotkey and Escape do too. It takes effect only near the end of its

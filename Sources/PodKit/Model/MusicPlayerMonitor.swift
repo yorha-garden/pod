@@ -9,12 +9,19 @@ import AppKit
 public final class MusicPlayerMonitor: NSObject {
     private var board = PlayerBoard()
     private let onChange: (NowPlaying?) -> Void
+    private let onArtwork: (Artwork?) -> Void
+    /// The track whose cover was last asked for.
+    private var artworkSubject: ArtworkSubject?
     /// Apple events wait for an answer, and the first waits for the user to
     /// answer the permission prompt, so they never run on the main thread.
     private let events = DispatchQueue(label: "dev.yorha.pod.players", qos: .userInitiated)
 
-    public init(onChange: @escaping (NowPlaying?) -> Void) {
+    public init(
+        onChange: @escaping (NowPlaying?) -> Void,
+        onArtwork: @escaping (Artwork?) -> Void
+    ) {
         self.onChange = onChange
+        self.onArtwork = onArtwork
         super.init()
     }
 
@@ -80,6 +87,33 @@ public final class MusicPlayerMonitor: NSObject {
     private func report(_ track: NowPlaying?, from player: MusicPlayer) {
         board.report(track, from: player)
         onChange(board.current)
+        loadArtwork()
+    }
+
+    /// Asks for the cover once per track. An answer that arrives after the
+    /// track has changed again is dropped.
+    private func loadArtwork() {
+        let subject = board.followed.flatMap { player in
+            board.current.map { ArtworkSubject(player: player, title: $0.title, artist: $0.artist) }
+        }
+        guard subject != artworkSubject else { return }
+        artworkSubject = subject
+
+        guard let subject, subject.player.isRunning else { return }
+
+        events.async { [weak self] in
+            let artwork = PlayerEvents.artwork(from: subject.player)
+            DispatchQueue.main.async {
+                guard let self, self.artworkSubject == subject else { return }
+                self.onArtwork(artwork)
+            }
+        }
+    }
+
+    private struct ArtworkSubject: Equatable {
+        var player: MusicPlayer
+        var title: String
+        var artist: String?
     }
 }
 
@@ -118,6 +152,32 @@ enum PlayerEvents {
         return NowPlaying(title: title, artist: artist, isPlaying: state == code("kPSP"))
     }
 
+    /// Music hands over the picture itself; Spotify, an address to fetch it
+    /// from.
+    static func artwork(from player: MusicPlayer) -> Artwork? {
+        let track = property("pTrk", of: .null())
+
+        switch player {
+        case .music:
+            let picture = property("pRaw", of: element("cArt", 1, of: track))
+            return (try? get(picture, from: player)?.data).flatMap(Artwork.init(data:))
+        case .spotify:
+            guard
+                let address = try? get(property("aUrl", of: track), from: player)?.stringValue,
+                let url = coverURL(address)
+            else {
+                return nil
+            }
+            // Already off the main thread, on a queue that does one thing at
+            // a time.
+            return (try? Data(contentsOf: url)).flatMap(Artwork.init(data:))
+        }
+    }
+
+    static func coverURL(_ address: String) -> URL? {
+        URL(string: address).flatMap { $0.scheme == "https" ? $0 : nil }
+    }
+
     private static func get(
         _ object: NSAppleEventDescriptor,
         from player: MusicPlayer
@@ -146,10 +206,28 @@ enum PlayerEvents {
 
     /// `property of container`, as an object specifier.
     private static func property(_ name: String, of container: NSAppleEventDescriptor) -> NSAppleEventDescriptor {
+        specifier("prop", by: "prop", NSAppleEventDescriptor(typeCode: code(name)), of: container)
+    }
+
+    /// `element index of container`, counting from 1.
+    private static func element(
+        _ name: String,
+        _ index: Int32,
+        of container: NSAppleEventDescriptor
+    ) -> NSAppleEventDescriptor {
+        specifier(name, by: "indx", NSAppleEventDescriptor(int32: index), of: container)
+    }
+
+    private static func specifier(
+        _ want: String,
+        by form: String,
+        _ selection: NSAppleEventDescriptor,
+        of container: NSAppleEventDescriptor
+    ) -> NSAppleEventDescriptor {
         let record = NSAppleEventDescriptor.record()
-        record.setDescriptor(NSAppleEventDescriptor(typeCode: code("prop")), forKeyword: code("want"))
-        record.setDescriptor(NSAppleEventDescriptor(enumCode: code("prop")), forKeyword: code("form"))
-        record.setDescriptor(NSAppleEventDescriptor(typeCode: code(name)), forKeyword: code("seld"))
+        record.setDescriptor(NSAppleEventDescriptor(typeCode: code(want)), forKeyword: code("want"))
+        record.setDescriptor(NSAppleEventDescriptor(enumCode: code(form)), forKeyword: code("form"))
+        record.setDescriptor(selection, forKeyword: code("seld"))
         record.setDescriptor(container, forKeyword: code("from"))
         return record.coerce(toDescriptorType: code("obj ")) ?? record
     }
