@@ -19,6 +19,11 @@ public final class SoundTap {
     /// Counts the changes of player, so a session that was being opened for an
     /// earlier one is recognised and closed.
     private var turn = 0
+    /// Whether listening has come to nothing before, most likely because the
+    /// user has refused it. The bars then no longer wait for it.
+    private var hasHeardNothing = false
+    /// How long an open tap may stay silent before the bars move on their own.
+    private static let patience: TimeInterval = 3
 
     /// Opening a tap waits for the user to answer macOS's question, so it never
     /// happens on the main thread.
@@ -39,15 +44,22 @@ public final class SoundTap {
 
         self.player = player
         turn += 1
-        close(session)
+        if levels.isHeard {
+            hasHeardNothing = false
+        }
+        session?.stop()
         session = nil
+        levels.set(hasHeardNothing ? .unheard : .waiting)
         if let player {
             open(player, turn: turn, retriesLeft: Self.retries)
         }
     }
 
     private func open(_ player: MusicPlayer, turn: Int, retriesLeft: Int) {
-        guard #available(macOS 14.2, *) else { return }
+        guard #available(macOS 14.2, *) else {
+            giveUp(on: turn)
+            return
+        }
 
         opening.async { [weak self, levels] in
             let processes = Self.processes(of: player)
@@ -60,19 +72,25 @@ public final class SoundTap {
                 }
                 if let session {
                     self.session = session
+                    DispatchQueue.main.asyncAfter(deadline: .now() + Self.patience) { [weak self] in
+                        self?.giveUp(on: turn)
+                    }
                 } else if retriesLeft > 0 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + Self.retryDelay) { [weak self] in
                         guard let self, self.turn == turn else { return }
                         self.open(player, turn: turn, retriesLeft: retriesLeft - 1)
                     }
+                } else {
+                    self.giveUp(on: turn)
                 }
             }
         }
     }
 
-    private func close(_ session: Session?) {
-        session?.stop()
-        levels.set(nil)
+    private func giveUp(on turn: Int) {
+        guard self.turn == turn, !levels.isHeard else { return }
+        hasHeardNothing = true
+        levels.giveUpWaiting()
     }
 
     /// Core Audio's own objects for the player's processes. Spotify plays
@@ -148,7 +166,7 @@ public final class SoundTap {
                     guard hasHeard else { return }
                 }
                 analyzer.feed(samples)
-                levels.set(analyzer.amplitudes)
+                levels.set(.heard(analyzer.strengths))
             }
             guard status == noErr, AudioDeviceStart(device, reader) == noErr else {
                 stop()

@@ -1,7 +1,12 @@
 import Accelerate
 import os
 
-/// Measures how loud each band of the sound is.
+/// Measures how strong each band of the sound is, against the strongest it has
+/// lately been.
+///
+/// Music carries far less in the treble than in the bass, and a player turned
+/// down carries less of everything. Measured against itself, each band uses the
+/// whole height of its bar either way.
 struct SoundAnalyzer {
     /// Long enough to tell the two deepest bands apart.
     static let frameSize = 2048
@@ -12,6 +17,21 @@ struct SoundAnalyzer {
 
     /// The strength of each band, from 0 to 1 for a tone at full scale.
     private(set) var amplitudes = [Float](repeating: 0, count: edges.count - 1)
+
+    /// The same against each band's recent peak, 0 to 1.
+    private(set) var strengths = [Float](repeating: 0, count: edges.count - 1)
+
+    private var peaks = [Float](repeating: 0, count: edges.count - 1)
+    /// How much of a peak is left after a second: down by a decibel and a half,
+    /// so a loud passage is forgotten by the next verse and not by the next beat.
+    private static let peakDecay: Float = 0.84
+    /// Music is squeezed into the top of its range. Pulled apart again, the bars
+    /// fall between beats instead of trembling near the top.
+    private static let contrast: Float = 1.5
+    /// A band this far below the loudest is only what leaks over from it.
+    private static let faintest: Float = 0.01
+    /// Below this nothing is playing.
+    private static let silence: Float = 0.0005
 
     private let fft: vDSP.FFT<DSPSplitComplex>
     private let window = vDSP.window(ofType: Float.self, usingSequence: .hanningDenormalized, count: frameSize, isHalfWindow: false)
@@ -66,6 +86,15 @@ struct SoundAnalyzer {
             let last = min(half, max(first + 1, Int((Self.edges[band + 1] / bin).rounded())))
             amplitudes[band] = first < last ? sqrt(vDSP.sum(power[first..<last]) * scale) : 0
         }
+
+        let decay = pow(Self.peakDecay, Float(Self.hop) / sampleRate)
+        for band in amplitudes.indices {
+            peaks[band] = max(amplitudes[band], peaks[band] * decay)
+        }
+        let quietest = max((peaks.max() ?? 0) * Self.faintest, Self.silence)
+        for band in amplitudes.indices {
+            strengths[band] = pow(min(amplitudes[band] / max(peaks[band], quietest), 1), Self.contrast)
+        }
     }
 }
 
@@ -73,19 +102,18 @@ struct SoundAnalyzer {
 enum BarLevels {
     /// One height, 0 to 1, for each of `count` bars. Five share the deepest two
     /// bands between them as one; six have one each.
-    static func heights(for amplitudes: [Float], bars count: Int) -> [Double] {
-        var bands = amplitudes
+    static func heights(for strengths: [Float], bars count: Int) -> [Double] {
+        var bands = strengths
         if count < bands.count, bands.count > 1 {
-            // Strengths of separate bands add up as powers do.
-            bands.replaceSubrange(0...1, with: [(bands[0] * bands[0] + bands[1] * bands[1]).squareRoot()])
+            bands.replaceSubrange(0...1, with: [max(bands[0], bands[1])])
         }
         return bands.prefix(count).enumerated().map { height(of: $0.element, bar: $0.offset) }
     }
 
     /// A quiet sound lifts a bar nearly as far as a loud one, the way loudness is
     /// heard, and the more so toward the treble, which always carries less.
-    static func height(of amplitude: Float, bar: Int) -> Double {
-        let loudness = pow(Double(min(max(amplitude, 0), 1)) * 0.65, 0.65)
+    static func height(of strength: Float, bar: Int) -> Double {
+        let loudness = pow(Double(min(max(strength, 0), 1)) * 0.65, 0.65)
         let x = loudness * max(1 - 0.15 * Double(bar), 0)
         let lift = 3.8408 - 8.1824 * x + 7.7723 * x * x - 2.4307 * pow(x, 3) + 1.25 * pow(x, 4)
         return min(max(loudness * lift, 0), 1)
@@ -98,18 +126,43 @@ enum BarLevels {
 /// their own, and publishing a hundred changes a second would redraw the island
 /// with them.
 public final class SoundLevels: Sendable {
-    private let state = OSAllocatedUnfairLock<[Float]?>(initialState: nil)
+    enum State: Equatable, Sendable {
+        /// Nothing to go by, now or soon: the bars move on their own.
+        case unheard
+        /// Listening, and nothing has come yet: the bars wait at rest rather
+        /// than make something up and then drop it.
+        case waiting
+        case heard([Float])
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State.unheard)
 
     public init() {}
 
-    /// Nil while there is no sound to go by.
-    func set(_ amplitudes: [Float]?) {
-        state.withLock { $0 = amplitudes }
+    func set(_ latest: State) {
+        state.withLock { $0 = latest }
     }
 
-    /// The heights of `count` bars, or nil when nothing is heard and the bars are
-    /// on their own.
+    /// Stops waiting, unless something has been heard in the meantime.
+    func giveUpWaiting() {
+        state.withLock { state in
+            if state == .waiting {
+                state = .unheard
+            }
+        }
+    }
+
+    var isHeard: Bool {
+        if case .heard = state.withLock({ $0 }) { return true }
+        return false
+    }
+
+    /// The heights of `count` bars, or nil when the bars are on their own.
     func heights(bars count: Int) -> [Double]? {
-        state.withLock { $0 }.map { BarLevels.heights(for: $0, bars: count) }
+        switch state.withLock({ $0 }) {
+        case .unheard: nil
+        case .waiting: [Double](repeating: 0, count: count)
+        case let .heard(strengths): BarLevels.heights(for: strengths, bars: count)
+        }
     }
 }

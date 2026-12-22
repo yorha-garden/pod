@@ -34,8 +34,7 @@ struct PlaybackIndicator: View {
     var body: some View {
         BarsView(
             state: BarsState(
-                isPlaying: isPlaying,
-                moves: isPlaying && isInFocus && style.motion.allowsGeometryMorph,
+                motion: motion,
                 colors: (0..<bars).map(color)
             ),
             spacing: spacing,
@@ -43,6 +42,12 @@ struct PlaybackIndicator: View {
         )
         .frame(width: CGFloat(bars) * (BarsNSView.barWidth + spacing) - spacing, height: height)
         .accessibilityHidden(true)
+    }
+
+    private var motion: BarsState.Motion {
+        if !isPlaying { return .resting }
+        if !style.motion.allowsGeometryMorph { return .still }
+        return isInFocus ? .moving : .held
     }
 
     private func color(of index: Int) -> Artwork.Tint {
@@ -63,8 +68,18 @@ struct PlaybackIndicator: View {
 }
 
 private struct BarsState: Equatable {
-    var isPlaying: Bool
-    var moves: Bool
+    enum Motion: Equatable {
+        /// Dots: nothing is playing.
+        case resting
+        /// Under Reduce Motion: up, at different heights, and staying there.
+        case still
+        case moving
+        /// Out of focus while the island shows something else. They stop where
+        /// they are, and go on from there.
+        case held
+    }
+
+    var motion: Motion
     var colors: [Artwork.Tint]
 }
 
@@ -98,14 +113,14 @@ private final class BarsNSView: NSView {
 
     var spacing: CGFloat = 0
     var sound: SoundLevels?
-    var state = BarsState(isPlaying: false, moves: false, colors: []) {
+    var state = BarsState(motion: .resting, colors: []) {
         didSet {
             guard state != oldValue else { return }
             rebuild()
             updateClock()
             // Settling into dots, and rising out of them, is a movement of its
             // own; while the bars move, each step is.
-            place(animated: state.isPlaying != oldValue.isPlaying)
+            place(animated: state.motion != oldValue.motion && (state.motion == .resting || state.motion == .still))
         }
     }
 
@@ -146,7 +161,7 @@ private final class BarsNSView: NSView {
     }
 
     private func updateClock() {
-        guard state.moves, window != nil else {
+        guard state.motion == .moving, window != nil else {
             stop()
             return
         }
@@ -165,12 +180,14 @@ private final class BarsNSView: NSView {
     private func rebuild() {
         while bars.count > state.colors.count {
             bars.removeLast().removeFromSuperlayer()
+            standing.removeLast()
         }
         while bars.count < state.colors.count {
             let bar = CALayer()
             bar.cornerRadius = Self.barWidth / 2
             layer?.addSublayer(bar)
             bars.append(bar)
+            standing.append(0)
         }
         for (bar, color) in zip(bars, state.colors) {
             bar.backgroundColor = CGColor(srgbRed: color.red, green: color.green, blue: color.blue, alpha: 1)
@@ -199,25 +216,25 @@ private final class BarsNSView: NSView {
     private static let easing: TimeInterval = 0.08
 
     private func heights() -> [Double] {
-        guard state.isPlaying else {
-            standing = []
-            return [Double](repeating: 0, count: bars.count)
-        }
-        let now = state.moves ? CACurrentMediaTime() : 0
-        guard state.moves, let heard = sound?.heights(bars: bars.count) else {
-            standing = []
-            return bars.indices.map { PlaybackIndicator.level(of: $0, at: now) }
-        }
-
-        if standing.count != heard.count {
-            standing = heard
-        } else {
-            let share = 1 - exp(-3 * min(now - lastTick, Self.easing) / Self.easing)
+        switch state.motion {
+        case .resting:
+            standing = [Double](repeating: 0, count: bars.count)
+        case .still:
+            standing = bars.indices.map { PlaybackIndicator.level(of: $0, at: 0) }
+        case .held:
+            break
+        case .moving:
+            let now = CACurrentMediaTime()
+            let target = sound?.heights(bars: bars.count)
+                ?? bars.indices.map { PlaybackIndicator.level(of: $0, at: now) }
+            // From wherever they stand, however long ago that was: they never
+            // jump into place.
+            let share = 1 - exp(-3 * min(now - lastTick, Self.easing / 3) / Self.easing)
+            lastTick = now
             for index in standing.indices {
-                standing[index] += (heard[index] - standing[index]) * share
+                standing[index] += (target[index] - standing[index]) * share
             }
         }
-        lastTick = now
         return standing
     }
 }
