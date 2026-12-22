@@ -23,6 +23,14 @@ struct LevelReadingTests {
         #expect(reading.accessibilityDescription == "Volume muted")
     }
 
+    @Test("Brightness is named and spoken the same way")
+    func describesBrightness() {
+        let reading = LevelReading(.brightness, fraction: 0.4375)
+
+        #expect(reading.value == "44%")
+        #expect(reading.accessibilityDescription == "Brightness 44 percent")
+    }
+
     @Test("A reading outside its range is held to it")
     func clamps() {
         #expect(LevelReading(.volume(isMuted: false), fraction: 1.2).percent == 100)
@@ -56,6 +64,16 @@ struct IslandLevelTests {
         try await Task.sleep(for: .milliseconds(300))
         #expect(controller.state == .hidden)
         #expect(controller.level == nil)
+    }
+
+    @Test("Changing the brightness straight after the volume shows the brightness")
+    func oneLevelAfterAnother() {
+        let controller = makeController()
+        controller.showLevel(volume(40))
+        controller.showLevel(LevelReading(.brightness, fraction: 0.5))
+
+        #expect(controller.state == .collapsed(.event(.brightnessChanged)))
+        #expect(controller.level?.kind == .brightness)
     }
 
     @Test("An island already out keeps what it was out for once the level has gone")

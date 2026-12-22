@@ -6,7 +6,7 @@
 Sources/PodKit/            the library — everything with a decision in it
   Accessibility/           preferences, resolved style, announcements, timing
   Island/                  geometry, the panels and their Space, the controller
-  Model/                   now playing and the players behind it, battery, volume
+  Model/                   now playing and the players behind it, battery, levels
   Views/                   SwiftUI, one file per surface
   Input/                   the global hotkey, the pointer
   AppCoordinator.swift     wiring
@@ -30,6 +30,7 @@ BatteryMonitor ─────────┤                   ├─▶ style 
 MusicPlayerMonitor ─────┤                   ├─▶ state  (IslandState)
   (PlayerBoard) ⇄ NowPlayingStore           │
 VolumeMonitor ──────────┤                   ├─▶ level  (LevelReading, for a glance)
+BrightnessMonitor ──────┤                   │
 GlobalHotKey ───────────┘                   └─▶ announcements ─▶ VoiceOverSink
                         │
                         ▼
@@ -77,17 +78,19 @@ setup is asserted in tests without a window. `IslandWindowing` decides from
 ## Why the pure core
 
 `NotchGeometry`, `IslandStyle`, `AnnouncementCoalescer`, `DismissPolicy`,
-`IslandWindowing`, `HoverRegion`, `IslandSwipe`, `PlayerBoard` and
-`LowBatteryWarning` are value types with no framework dependencies. That is
-not purity for its own sake — it is what lets the suite cover the cases that
-are painful to reproduce by hand: an external display with no camera housing, content larger than the
-screen, a screen reader switched on halfway through a presentation, and all
-sixteen combinations of the display accessibility settings.
+`IslandWindowing`, `HoverRegion`, `IslandSwipe`, `PlayerBoard`,
+`BrightnessChangeFilter` and `LowBatteryWarning` are value types with no
+framework dependencies. That is not purity for its own sake — it is what lets
+the suite cover the cases that are painful to reproduce by hand: an external
+display with no camera housing, content larger than the screen, a screen reader
+switched on halfway through a presentation, and all sixteen combinations of the
+display accessibility settings.
 
 The AppKit-facing pieces — `IslandPanel`, `IslandSpace`,
 `SystemPresenceObserver`, `PointerTracker`, `AccessibilityPreferencesObserver`,
-`VoiceOverSink`, `BatteryMonitor`, `MusicPlayerMonitor`, `VolumeMonitor` — are
-kept thin for the same reason: there is little in them left to get wrong.
+`VoiceOverSink`, `BatteryMonitor`, `MusicPlayerMonitor`, `VolumeMonitor`,
+`BrightnessMonitor` — are kept thin for the same reason: there is little in them
+left to get wrong.
 
 ## Concurrency
 
