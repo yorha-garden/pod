@@ -56,8 +56,9 @@ Control-Option-Space to summon it from the keyboard.
 
 ## Environment variables
 
-None. Pod reads no configuration from the environment. The one thing it fetches
-from the network is a Spotify track's cover, from the address Spotify gives.
+Pod itself reads no configuration from the environment; only its build script
+does, as below. The one thing it fetches from the network is a Spotify track's
+cover, from the address Spotify gives.
 User preferences live in `UserDefaults` under the app's own domain,
 `dev.yorha.pod`. Eleven switches decide how far the island reaches, what opens it
 and what you see and feel:
@@ -86,8 +87,11 @@ Automation. The volume and brightness keys need Pod to be allowed under
 Accessibility in the same place.
 
 macOS ties these answers to the app's signature, and an ad-hoc signed build gets a
-new one every time. After a rebuild, remove Pod from the Accessibility list and
-add it again, or sign with a certificate of your own to keep them:
+new one every time: it asks again, and Pod has to be removed from the
+Accessibility list and added back. A certificate of your own keeps them. In
+Keychain Access, choose Certificate Assistant, then Create a Certificate; name it
+`Pod Development` and pick the type Code Signing. `Scripts/build-app.sh` uses it
+whenever it is there. To sign with another one, or ad hoc with `-`:
 
 ```bash
 POD_SIGN_IDENTITY="My Certificate" ./Scripts/build-app.sh
@@ -95,8 +99,8 @@ POD_SIGN_IDENTITY="My Certificate" ./Scripts/build-app.sh
 
 ## Deployment
 
-Local only for now. `Scripts/build-app.sh` assembles `dist/Pod.app` and ad-hoc
-signs it, which is enough to run it here. Real signing and notarisation are not
+Local only for now. `Scripts/build-app.sh` assembles `dist/Pod.app` and signs it
+for this Mac, which is enough to run it here. Real signing and notarisation are not
 wired up, so Gatekeeper will want a first-run approval on any other machine.
 With `UsePrivateWindowServerAPI` or `ShowBrightnessChanges` on, Pod uses
 undocumented calls and is not eligible for the Mac App Store; turn both off to
