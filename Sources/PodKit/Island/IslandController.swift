@@ -26,6 +26,9 @@ public final class IslandController: ObservableObject {
     /// opens it; while held, the island dips.
     @Published public private(set) var isPressed = false
 
+    /// How far a swipe in progress has pulled the island.
+    @Published public private(set) var pull: IslandPull = .none
+
     /// Whether the panel stays at the notch while hidden, as something for the
     /// pointer to rest on and click. Set by the app layer from the display:
     /// only where a camera housing gives it somewhere invisible to sit.
@@ -50,6 +53,7 @@ public final class IslandController: ObservableObject {
     private var preferences: AccessibilityPreferences
     private let sink: AnnouncementSink
     private var coalescer = AnnouncementCoalescer()
+    private var swipe = IslandSwipe()
     /// Set while a new state is being published, when `state` still reads as
     /// the one being left.
     private var isMoving = false
@@ -119,6 +123,10 @@ public final class IslandController: ObservableObject {
         isMoving = true
         defer { isMoving = false }
 
+        // Whatever moved the island, a pull on where it was is over.
+        swipe.cancel()
+        pull = .none
+
         transition = IslandTransition(from: state, to: newState, isQuick: quickly)
         state = newState
     }
@@ -187,6 +195,32 @@ public final class IslandController: ObservableObject {
 
         if pressed {
             cancelHoverIntent()
+        }
+    }
+
+    /// Called by the app layer with a two-finger swipe over the island.
+    ///
+    /// - Parameter delta: the fingers' movement, positive right and down.
+    /// - Returns: whether this was the moment the swipe took effect.
+    @discardableResult
+    public func swipe(by delta: CGSize, phase: IslandSwipe.Phase) -> Bool {
+        switch swipe.handle(delta: delta, phase: phase, state: state) {
+        case .ignored:
+            return false
+        case let .pulled(latest):
+            // The fingers have decided; a hover about to open it no longer does.
+            cancelHoverIntent()
+            pull = latest
+            return false
+        case .released:
+            pull = .none
+            return false
+        case .open:
+            expandFromClick()
+            return true
+        case .close:
+            dismiss()
+            return true
         }
     }
 

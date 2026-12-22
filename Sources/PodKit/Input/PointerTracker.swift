@@ -58,22 +58,27 @@ public final class PointerTracker {
 
     private let onChange: (Bool) -> Void
     private let onClickOutside: () -> Void
+    private let onSwipe: (CGSize, IslandSwipe.Phase) -> Void
     private var isInside = false
     private var monitors: [Any] = []
 
-    public init(onChange: @escaping (Bool) -> Void, onClickOutside: @escaping () -> Void = {}) {
+    public init(
+        onChange: @escaping (Bool) -> Void,
+        onClickOutside: @escaping () -> Void = {},
+        onSwipe: @escaping (CGSize, IslandSwipe.Phase) -> Void = { _, _ in }
+    ) {
         self.onChange = onChange
         self.onClickOutside = onClickOutside
+        self.onSwipe = onSwipe
 
-        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged]
+        let moves: NSEvent.EventTypeMask = [.mouseMoved, .leftMouseDragged, .rightMouseDragged, .scrollWheel]
         let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown]
 
         // Global monitors see events bound for other apps — including the
         // ones that fall through the canvas's transparent part.
         if let global = NSEvent.addGlobalMonitorForEvents(matching: moves.union(clicks), handler: { [weak self] event in
-            let type = event.type
             MainActor.assumeIsolated {
-                self?.handle(type, at: NSEvent.mouseLocation)
+                self?.handle(event, at: NSEvent.mouseLocation)
             }
         }) {
             monitors.append(global)
@@ -81,9 +86,8 @@ public final class PointerTracker {
 
         // Local monitors see the ones that land on Pod's own panel.
         if let local = NSEvent.addLocalMonitorForEvents(matching: moves, handler: { [weak self] event in
-            let type = event.type
             MainActor.assumeIsolated {
-                self?.handle(type, at: NSEvent.mouseLocation)
+                self?.handle(event, at: NSEvent.mouseLocation)
             }
             return event
         }) {
@@ -97,16 +101,36 @@ public final class PointerTracker {
         }
     }
 
-    private func handle(_ type: NSEvent.EventType, at location: CGPoint) {
-        switch type {
+    private func handle(_ event: NSEvent, at location: CGPoint) {
+        switch event.type {
         case .leftMouseDown, .rightMouseDown:
             // Only global clicks arrive here, so this one went to another app.
             if !region.contains(location, wasInside: false) {
                 onClickOutside()
             }
+        case .scrollWheel:
+            swipe(event)
         default:
             evaluate(location)
         }
+    }
+
+    /// Passes on a trackpad swipe over the island. A mouse wheel has no phase
+    /// and momentum has an empty one, so neither ever counts. A gesture that
+    /// began on the island is followed to its end even if the island has moved
+    /// out from under the pointer since.
+    private func swipe(_ event: NSEvent) {
+        let phase: IslandSwipe.Phase
+        switch event.phase {
+        case .began where isInside: phase = .began
+        case .changed: phase = .changed
+        case .ended, .cancelled: phase = .ended
+        default: return
+        }
+
+        // Undo the system's scroll direction, leaving where the fingers went.
+        let sign: CGFloat = event.isDirectionInvertedFromDevice ? 1 : -1
+        onSwipe(CGSize(width: event.scrollingDeltaX * sign, height: event.scrollingDeltaY * sign), phase)
     }
 
     private func evaluate(_ location: CGPoint) {

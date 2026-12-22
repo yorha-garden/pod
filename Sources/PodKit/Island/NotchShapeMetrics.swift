@@ -40,6 +40,11 @@ public struct NotchShapeMetrics: Equatable, Sendable {
         return lifted ? .lifted : .collapsed
     }
 
+    /// The same corners, softened by a few points.
+    public func growing(top: CGFloat, bottom: CGFloat) -> NotchShapeMetrics {
+        NotchShapeMetrics(topCornerRadius: topCornerRadius + top, bottomCornerRadius: bottomCornerRadius + bottom)
+    }
+
     /// The radii the shape actually draws in a rect, clamped the way the
     /// path needs: the bottom corners to half the width and the full height,
     /// the ears to what is left above the bottom corners and to the maximum.
