@@ -2,102 +2,181 @@ import SwiftUI
 
 /// The island at a glance: the housing, widened, with something either side.
 ///
-/// One button with one sentence: a screen reader hears what the machine is
-/// doing rather than stepping through three unlabelled fragments, and a click
-/// or VoiceOver's press expands it. Nothing is drawn behind the housing —
-/// the middle of the island is left empty, the housing's width wide.
+/// While music plays that is the cover and the playing bars; for a moment it is
+/// a notice instead. One button with one sentence: a screen reader hears what
+/// the machine is doing rather than stepping through unlabelled fragments, and
+/// a click or VoiceOver's press expands it.
 struct CollapsedContentView: View {
-    /// A level just changed, which takes the place of everything else.
-    var level: LevelReading?
+    let notice: IslandNotice?
     let media: NowPlaying?
     var artwork: Artwork?
-    let battery: BatteryStatus
+    let isPeeking: Bool
+    let isLifted: Bool
     let style: IslandStyle
-    let housingWidth: CGFloat
-    let minimumHeight: CGFloat
+    let size: CGSize
+    /// The room kept clear between the two sides.
+    let gap: CGFloat
     var skip: SkipPull = .none
+    let pointer: IslandPointer
     let onExpand: () -> Void
     var onPressChange: (Bool) -> Void = { _ in }
+    let onCommand: (MediaCommand) -> Void
+
+    @ViewState private var isOverIndicator = false
 
     var body: some View {
         Button(action: onExpand) {
-            content
+            Color.clear
+                .overlay(alignment: .top) {
+                    if let notice {
+                        noticeRow(notice)
+                    } else {
+                        music
+                    }
+                }
+                // The whole island is the target, not just what is drawn.
+                .contentShape(Rectangle())
         }
         .buttonStyle(IslandPressButtonStyle(onPressChange: onPressChange))
         .accessibilityLabel(summary)
         .accessibilityHint("Expands Pod. Control Option Space also works.")
+        .overlay(alignment: .topTrailing) {
+            if notice == nil, media != nil, !isPeeking {
+                playPause
+            }
+        }
+        .frame(width: size.width, height: size.height)
     }
 
-    private var content: some View {
-        NotchEarsLayout(gap: housingWidth, minimumHeight: minimumHeight) {
-            leading
+    private func noticeRow(_ notice: IslandNotice) -> some View {
+        HStack(spacing: 0) {
+            NoticeLabel(notice: notice)
+                .padding(.leading, 7)
+            Spacer(minLength: gap)
+            NoticeValue(notice: notice, style: style)
+                .padding(.trailing, 11.5)
+        }
+        .frame(height: size.height)
+    }
+
+    // MARK: Music
+
+    /// Where the cover and the bars sit, as distances of their centres from
+    /// the housing's side and the display's edge.
+    private struct Placement {
+        var coverSize: CGFloat
+        var cover: CGPoint
+        var barScale: CGFloat
+        var bars: CGPoint
+    }
+
+    private var placement: Placement {
+        if isPeeking {
+            return Placement(coverSize: 28, cover: CGPoint(x: 24, y: 25.5), barScale: 1.16, bars: CGPoint(x: 27.75, y: 22.75))
+        }
+        let middle = size.height / 2
+        if isLifted {
+            return Placement(
+                coverSize: 23,
+                cover: CGPoint(x: 28, y: middle + 2.75),
+                barScale: 1.12,
+                bars: CGPoint(x: 27.5, y: middle + 2.75)
+            )
+        }
+        return Placement(coverSize: 20, cover: CGPoint(x: 20, y: middle), barScale: 1, bars: CGPoint(x: 20, y: middle))
+    }
+
+    private var music: some View {
+        let placement = placement
+        let isPlaying = media?.isPlaying ?? false
+
+        return ZStack(alignment: .top) {
+            ArtworkView(artwork: artwork, size: placement.coverSize, isPlaying: isPlaying || media == nil, style: style)
                 .modifier(SkipCue(command: .previous, skip: skip, style: style))
-                .padding(.leading, 14)
-                .padding(.trailing, 8)
+                .offset(x: -(gap / 2 + placement.cover.x), y: placement.cover.y - placement.coverSize / 2)
 
-            trailing
-                .modifier(SkipCue(command: .next, skip: skip, style: style))
-                .padding(.leading, 8)
-                .padding(.trailing, 14)
-        }
-        .foregroundStyle(.primary)
-        // The whole island is the target, not just its glyphs and text.
-        .contentShape(Rectangle())
-    }
+            if media != nil {
+                PlaybackIndicator(isPlaying: isPlaying, bars: 5, spacing: 1.5, height: 12, tint: artwork?.tint, style: style)
+                    .scaleEffect(placement.barScale)
+                    .opacity(isOverIndicator ? 0 : 1)
+                    .modifier(SkipCue(command: .next, skip: skip, style: style))
+                    .offset(x: gap / 2 + placement.bars.x, y: placement.bars.y - 6)
+            }
 
-    @ViewBuilder
-    private var leading: some View {
-        HStack(spacing: 6) {
-            if let level {
-                LevelLabel(level: level)
-            } else if let media {
-                ArtworkView(artwork: artwork, size: 22, style: style)
-
-                Text(media.title)
-                    .font(.callout)
-                    .lineLimit(1)
-            } else {
-                Image(systemName: "music.note")
-                    .imageScale(.small)
-                    .foregroundStyle(.secondary)
+            if isPeeking, let media {
+                trackName(media)
+                    .offset(y: 52.5)
+                    .transition(.opacity.combined(with: .modifier(active: Blurred(radius: 8), identity: Blurred(radius: 0))))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
-    private var trailing: some View {
-        HStack(spacing: 8) {
-            if let level {
-                LevelBar(level: level, style: style)
-            } else {
-                BatteryBadgeView(status: battery, style: style)
+    private func trackName(_ media: NowPlaying) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: "music.note")
+                .foregroundStyle(.white.opacity(0.35))
 
-                if let media {
-                    PlaybackIndicator(isPlaying: media.isPlaying, style: style)
-                }
+            Text(media.title)
+                .layoutPriority(1)
+
+            if let artist = media.artist, !artist.isEmpty {
+                Circle()
+                    .frame(width: 2.5, height: 2.5)
+                    .opacity(0.6)
+                Text(artist)
             }
         }
+        .kerning(0.1)
+        .lineLimit(1)
+        .foregroundStyle(.white.opacity(0.62))
+        .font(.system(size: 13, weight: .medium))
+        .padding(.horizontal, 20)
+        .frame(width: size.width, height: 16)
+    }
+
+    /// Over the bars, the pointer finds a button in their place. A shortcut
+    /// for the pointer only: the same button is in the open island, where the
+    /// keyboard and VoiceOver reach it.
+    private var playPause: some View {
+        let isPlaying = media?.isPlaying ?? false
+
+        return Button {
+            onCommand(isPlaying ? .pause : .play)
+        } label: {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                .font(.system(size: 14, weight: .semibold))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(.white.opacity(0.9))
+                .shadow(color: .white.opacity(0.7), radius: 9)
+                .opacity(isOverIndicator ? 1 : 0)
+                .offset(x: isLifted ? 7.5 : 0, y: isLifted ? 2.75 : 0)
+                .frame(width: (size.width - gap) / 2, height: size.height)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .focusable(false)
+        .modifier(PointerOver(pointer: pointer, isOver: $isOverIndicator))
+        .animation(.easeOut(duration: 0.15), value: isOverIndicator)
+        .accessibilityHidden(true)
     }
 
     private var summary: String {
-        var parts: [String] = []
-
-        if let level {
-            parts.append(level.accessibilityDescription)
-        }
-
-        if let media {
-            parts.append(media.accessibilityDescription)
-        }
-
-        if battery.isPresent {
-            parts.append(battery.accessibilityDescription)
-        }
-
-        return parts.isEmpty ? "Nothing playing" : parts.joined(separator: ". ")
+        [notice?.accessibilityDescription, media?.accessibilityDescription ?? "Nothing playing"]
+            .compactMap(\.self)
+            .joined(separator: ". ")
     }
 }
 
-/// While a sideways swipe is under way, trades one ear's content for the sign
+private struct Blurred: ViewModifier {
+    let radius: CGFloat
+
+    func body(content: Content) -> some View {
+        content.blur(radius: radius)
+    }
+}
+
+/// While a sideways swipe is under way, trades one side's content for the sign
 /// of what letting go will do. Dim until it is far enough along to do it.
 private struct SkipCue: ViewModifier {
     let command: MediaCommand
@@ -109,12 +188,10 @@ private struct SkipCue: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let isNext = command == .next
-
         content
             .opacity(1 - progress)
-            .overlay(alignment: isNext ? .trailing : .leading) {
-                Image(systemName: isNext ? "forward.fill" : "backward.fill")
+            .overlay {
+                Image(systemName: command == .next ? "forward.fill" : "backward.fill")
                     .foregroundStyle(skip.isArmed ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                     .frame(width: 20, height: 20)
                     .blur(radius: style.motion.allowsGeometryMorph ? 10 * max(0, 0.9 - progress) : 0)
@@ -122,48 +199,5 @@ private struct SkipCue: ViewModifier {
                     .accessibilityHidden(true)
             }
             .animation(style.motion.skipSpring(for: skip)?.animation, value: skip)
-    }
-}
-
-/// Lays two views out either side of the camera housing, in ears of equal
-/// width, so the island stays centred on the housing however lopsided its
-/// content.
-///
-/// Each ear is at most `maximumEarWidth` wide, and what does not fit is
-/// truncated by the content's own line limit — the full sentence is in the
-/// button's label. The island is never shorter than `minimumHeight`.
-struct NotchEarsLayout: Layout {
-    var gap: CGFloat
-    var minimumHeight: CGFloat
-    var maximumEarWidth: CGFloat = 170
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let sizes = earSizes(subviews)
-        let ear = sizes.map(\.width).max() ?? 0
-        let height = max(minimumHeight, sizes.map(\.height).max() ?? 0)
-
-        return CGSize(width: 2 * ear + gap, height: height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let ear = max(0, (bounds.width - gap) / 2)
-        let proposal = ProposedViewSize(width: ear, height: bounds.height)
-
-        for (index, subview) in subviews.prefix(2).enumerated() {
-            // The leading ear hugs its outer edge, the trailing ear its own:
-            // content sits against the island's ends, clear of the housing.
-            let isLeading = index == 0
-            subview.place(
-                at: CGPoint(x: isLeading ? bounds.minX : bounds.maxX, y: bounds.midY),
-                anchor: isLeading ? .leading : .trailing,
-                proposal: proposal
-            )
-        }
-    }
-
-    private func earSizes(_ subviews: Subviews) -> [CGSize] {
-        subviews.prefix(2).map {
-            $0.sizeThatFits(ProposedViewSize(width: maximumEarWidth, height: nil))
-        }
     }
 }

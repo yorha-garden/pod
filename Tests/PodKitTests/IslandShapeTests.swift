@@ -22,12 +22,9 @@ struct IslandShapeTests {
         #expect(notched.minimumIslandSize(for: .hidden) == notched.housingSize)
     }
 
-    @Test("Collapsed, the island is at least the housing, and never below the hit floor")
+    @Test("Collapsed, the island hangs a sliver below the housing; without one it keeps the hit floor")
     func collapsedFloor() {
-        let size = notched.minimumIslandSize(for: .collapsed(.hover))
-
-        #expect(size.width == notched.housingSize.width)
-        #expect(size.height == IslandStyle.hitTargetFloor)
+        #expect(notched.minimumIslandSize(for: .collapsed(.hover)).height == notched.housingSize.height + 2)
         #expect(external.minimumIslandSize(for: .collapsed(.hover)).height == IslandStyle.hitTargetFloor)
     }
 
@@ -43,49 +40,36 @@ struct IslandShapeTests {
 
     // MARK: The size the island springs to
 
-    @Test("The open island is pinned to the housing grown, whatever its content measures")
-    func openSizeIsPinned() {
-        let size = notched.islandSize(for: .expanded(.hover), collapsedContent: .zero, expandedContentHeight: 150)
-
-        #expect(size == CGSize(width: 368, height: 179.5))
+    @Test("The open island grows downward, and only that, for its volume row")
+    func openSize() {
+        #expect(notched.islandSize(for: .expanded(.hover)) == CGSize(width: 368, height: 179.5))
+        #expect(notched.islandSize(for: .expanded(.hover), withVolume: true) == CGSize(width: 368, height: 211.5))
     }
 
-    @Test("Larger text still grows the open island downward, never wider")
-    func openSizeGrowsForLargerText() {
-        let size = notched.islandSize(for: .expanded(.hover), collapsedContent: .zero, expandedContentHeight: 260)
+    @Test("Collapsed, the island reaches evenly past the housing, as far as what it shows needs")
+    func collapsedSizes() {
+        let housing = notched.housingSize
+        let music = notched.islandSize(for: .collapsed(.nowPlaying), showing: .nowPlaying)
+        let peek = notched.islandSize(for: .collapsed(.nowPlaying), showing: .peek)
+        let notice = notched.islandSize(for: .collapsed(.event(.volumeChanged)), showing: .notice)
 
-        #expect(size == CGSize(width: 368, height: 260))
-    }
-
-    @Test("Collapsed, the island is what its content measures, never below the minimum")
-    func collapsedSizeFollowsContent() {
-        let wide = notched.islandSize(
-            for: .collapsed(.hover),
-            collapsedContent: CGSize(width: 520, height: 30),
-            expandedContentHeight: 0
-        )
-        #expect(wide == CGSize(width: 520, height: IslandStyle.hitTargetFloor))
-
-        let unmeasured = notched.islandSize(for: .collapsed(.hover), collapsedContent: .zero, expandedContentHeight: 0)
-        #expect(unmeasured == notched.minimumIslandSize(for: .collapsed(.hover)))
+        #expect(music == CGSize(width: housing.width + 74, height: housing.height + 2))
+        #expect(peek == CGSize(width: housing.width + 95, height: housing.height + 44.5))
+        #expect(notice == CGSize(width: housing.width + 184, height: housing.height + 2))
     }
 
     @Test("At rest the island springs back to the housing exactly")
     func restingSizeIsTheHousing() {
-        let size = notched.islandSize(
-            for: .hidden,
-            collapsedContent: CGSize(width: 520, height: 44),
-            expandedContentHeight: 260
-        )
-
-        #expect(size == notched.housingSize)
+        #expect(notched.islandSize(for: .hidden, showing: .notice, withVolume: true) == notched.housingSize)
     }
 
     @Test("The island's size is clamped to the display")
     func sizeIsClamped() {
-        let size = notched.islandSize(for: .expanded(.hover), collapsedContent: .zero, expandedContentHeight: 5000)
-
-        #expect(size.height == notched.screenFrame.height)
+        let small = NotchGeometry(
+            screenFrame: CGRect(x: 0, y: 0, width: 300, height: 150),
+            housingSize: notched.housingSize
+        )
+        #expect(small.islandSize(for: .expanded(.hover)) == CGSize(width: 300, height: 150))
     }
 
     // MARK: Canvas

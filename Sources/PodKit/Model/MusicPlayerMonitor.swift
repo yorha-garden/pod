@@ -10,6 +10,7 @@ public final class MusicPlayerMonitor: NSObject {
     private var board = PlayerBoard()
     private let onChange: (NowPlaying?) -> Void
     private let onArtwork: (Artwork?) -> Void
+    private let onDetails: (PlayerDetails) -> Void
     /// The track whose cover was last asked for.
     private var artworkSubject: ArtworkSubject?
     /// Apple events wait for an answer, and the first waits for the user to
@@ -18,10 +19,12 @@ public final class MusicPlayerMonitor: NSObject {
 
     public init(
         onChange: @escaping (NowPlaying?) -> Void,
-        onArtwork: @escaping (Artwork?) -> Void
+        onArtwork: @escaping (Artwork?) -> Void,
+        onDetails: @escaping (PlayerDetails) -> Void
     ) {
         self.onChange = onChange
         self.onArtwork = onArtwork
+        self.onDetails = onDetails
         super.init()
     }
 
@@ -58,6 +61,7 @@ public final class MusicPlayerMonitor: NSObject {
         events.async { [weak self] in
             do {
                 try PlayerEvents.send(command, to: player)
+                DispatchQueue.main.async { self?.refreshDetails() }
             } catch {
                 NSLog("Pod could not control %@: %@", player.bundleIdentifier, error.localizedDescription)
                 // The island already shows the command as done; put it right.
@@ -88,6 +92,22 @@ public final class MusicPlayerMonitor: NSObject {
         board.report(track, from: player)
         onChange(board.current)
         loadArtwork()
+        refreshDetails()
+    }
+
+    /// Asks the player where in the track it is and whether it shuffles. It
+    /// announces neither, so this is asked whenever something has changed and
+    /// when the island opens.
+    public func refreshDetails() {
+        guard let player = board.followed, player.isRunning else { return }
+
+        events.async { [weak self] in
+            guard let details = PlayerEvents.details(of: player) else { return }
+            DispatchQueue.main.async {
+                guard let self, self.board.followed == player else { return }
+                self.onDetails(details)
+            }
+        }
     }
 
     /// Asks for the cover once per track. An answer that arrives after the
@@ -125,17 +145,56 @@ extension MusicPlayer {
     }
 }
 
+/// What a player only says when asked.
+public struct PlayerDetails: Equatable, Sendable {
+    public var position: PlaybackPosition?
+    public var isShuffling: Bool?
+}
+
 /// The few Apple events Pod sends, by the codes in the players' scripting
 /// dictionaries. The two share all of them but the commands' event class.
 enum PlayerEvents {
     static func send(_ command: MediaCommand, to player: MusicPlayer) throws {
-        let id = switch command {
-        case .play: "Play"
-        case .pause: "Paus"
-        case .next: "Next"
-        case .previous: "Prev"
+        let suite = player == .music ? "hook" : "spfy"
+
+        switch command {
+        case .play: _ = try event(suite, "Play", to: player)
+        case .pause: _ = try event(suite, "Paus", to: player)
+        case .next: _ = try event(suite, "Next", to: player)
+        case .previous: _ = try event(suite, "Prev", to: player)
+        case .toggleShuffle:
+            let shuffle = property(shuffleCode(of: player), of: .null())
+            let isOn = try get(shuffle, from: player)?.booleanValue ?? false
+            try set(shuffle, to: NSAppleEventDescriptor(boolean: !isOn), in: player)
+        case let .seek(time):
+            try set(property("pPos", of: .null()), to: NSAppleEventDescriptor(double: time), in: player)
         }
-        _ = try event(player == .music ? "hook" : "spfy", id, to: player)
+    }
+
+    static func details(of player: MusicPlayer) -> PlayerDetails? {
+        guard let state = try? get(property("pPlS", of: .null()), from: player)?.enumCodeValue else { return nil }
+
+        let elapsed = try? get(property("pPos", of: .null()), from: player)?.doubleValue
+        let length = try? get(property("pDur", of: property("pTrk", of: .null())), from: player)?.doubleValue
+        let position = elapsed.flatMap { elapsed in
+            length.map { length in
+                PlaybackPosition(
+                    elapsed: elapsed,
+                    // Spotify counts a track's length in milliseconds.
+                    duration: player == .spotify ? length / 1000 : length,
+                    isPlaying: state == code("kPSP"),
+                    takenAt: Date()
+                )
+            }
+        }
+        return PlayerDetails(
+            position: position,
+            isShuffling: try? get(property(shuffleCode(of: player), of: .null()), from: player)?.booleanValue
+        )
+    }
+
+    private static func shuffleCode(of player: MusicPlayer) -> String {
+        player == .music ? "pShE" : "pShu"
     }
 
     static func currentTrack(of player: MusicPlayer) -> NowPlaying? {
@@ -185,11 +244,20 @@ enum PlayerEvents {
         try event("core", "getd", to: player, object: object).paramDescriptor(forKeyword: keyDirectObject)
     }
 
+    private static func set(
+        _ object: NSAppleEventDescriptor,
+        to value: NSAppleEventDescriptor,
+        in player: MusicPlayer
+    ) throws {
+        _ = try event("core", "setd", to: player, object: object, data: value)
+    }
+
     private static func event(
         _ eventClass: String,
         _ id: String,
         to player: MusicPlayer,
-        object: NSAppleEventDescriptor? = nil
+        object: NSAppleEventDescriptor? = nil,
+        data: NSAppleEventDescriptor? = nil
     ) throws -> NSAppleEventDescriptor {
         let event = NSAppleEventDescriptor(
             eventClass: code(eventClass),
@@ -200,6 +268,9 @@ enum PlayerEvents {
         )
         if let object {
             event.setParam(object, forKeyword: keyDirectObject)
+        }
+        if let data {
+            event.setParam(data, forKeyword: code("data"))
         }
         return try event.sendEvent(options: .waitForReply, timeout: 10)
     }

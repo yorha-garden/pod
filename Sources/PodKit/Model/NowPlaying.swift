@@ -45,6 +45,9 @@ public enum MediaCommand: Equatable, Sendable {
     case pause
     case next
     case previous
+    case toggleShuffle
+    /// Move to this many seconds into the track.
+    case seek(TimeInterval)
 }
 
 /// Holds the current media snapshot for the view layer.
@@ -59,6 +62,12 @@ public final class NowPlayingStore: ObservableObject {
     /// one stays, so the change is a single turn from cover to cover.
     @Published public private(set) var artwork: Artwork?
 
+    /// How far in the track is, or nil while the player has not said.
+    @Published public private(set) var position: PlaybackPosition?
+
+    /// Whether the player shuffles, or nil while it has not said.
+    @Published public private(set) var isShuffling: Bool?
+
     private let perform: (MediaCommand) -> Void
 
     public init(initial: NowPlaying? = nil, perform: @escaping (MediaCommand) -> Void = { _ in }) {
@@ -67,10 +76,19 @@ public final class NowPlayingStore: ObservableObject {
     }
 
     public func update(_ snapshot: NowPlaying?) {
+        let isSameTrack = snapshot?.title == self.snapshot?.title && snapshot?.artist == self.snapshot?.artist
         self.snapshot = snapshot
+
         if snapshot == nil {
             artwork = nil
         }
+        // The last track's position says nothing about this one.
+        position = isSameTrack ? position?.playing(snapshot?.isPlaying ?? false, at: Date()) : nil
+    }
+
+    public func update(position: PlaybackPosition?, isShuffling: Bool?) {
+        self.position = position
+        self.isShuffling = isShuffling
     }
 
     public func updateArtwork(_ artwork: Artwork?) {
@@ -83,10 +101,17 @@ public final class NowPlayingStore: ObservableObject {
         switch command {
         case .play:
             snapshot?.isPlaying = true
+            position = position?.playing(true, at: Date())
         case .pause:
             snapshot?.isPlaying = false
+            position = position?.playing(false, at: Date())
         case .next, .previous:
             break
+        case .toggleShuffle:
+            isShuffling?.toggle()
+        case let .seek(time):
+            position?.elapsed = time
+            position?.takenAt = Date()
         }
 
         perform(command)

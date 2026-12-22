@@ -7,6 +7,8 @@ import SwiftUI
 struct ArtworkView: View {
     let artwork: Artwork?
     let size: CGFloat
+    /// Paused, the cover draws back and dims.
+    let isPlaying: Bool
     let style: IslandStyle
 
     var body: some View {
@@ -17,11 +19,14 @@ struct ArtworkView: View {
         }
         .frame(width: size, height: size)
         .animation(.easeInOut(duration: 0.4), value: artwork)
+        .scaleEffect(isPlaying || !style.motion.allowsGeometryMorph ? 1 : 0.84)
+        .opacity(isPlaying ? 1 : 0.57)
+        .animation(style.motion.allowsGeometryMorph ? .spring(response: 0.4, dampingFraction: 0.8) : nil, value: isPlaying)
     }
 
     @ViewBuilder
     private var face: some View {
-        let shape = RoundedRectangle(cornerRadius: size * 0.2, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: size * 0.22, style: .continuous)
 
         if let artwork {
             Image(decorative: artwork.image, scale: 1)

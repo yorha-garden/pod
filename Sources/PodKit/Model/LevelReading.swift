@@ -22,32 +22,36 @@ public struct LevelReading: Equatable, Sendable {
         kind == .volume(isMuted: true) ? 0 : Double(percent) / 100
     }
 
+    /// What the island calls it. Spoken, it is the fuller "Volume" or
+    /// "Brightness": without the bar beside it, "Display 40" says little.
     public var name: String {
         switch kind {
-        case .volume: "Volume"
-        case .brightness: "Brightness"
+        case .volume: "Sound"
+        case .brightness: "Display"
         }
     }
 
     /// What stands beside the bar.
     public var value: String {
-        kind == .volume(isMuted: true) ? "Muted" : "\(percent)%"
+        kind == .volume(isMuted: true) ? "0" : "\(percent)"
     }
 
     public var symbolName: String {
         switch kind {
         case .volume(isMuted: true): "speaker.slash.fill"
         case .volume where percent == 0: "speaker.fill"
-        case .volume where percent < 34: "speaker.wave.1.fill"
-        case .volume where percent < 67: "speaker.wave.2.fill"
-        case .volume: "speaker.wave.3.fill"
-        case .brightness where percent < 50: "sun.min.fill"
+        case .volume where percent <= 50: "speaker.wave.1.fill"
+        case .volume: "speaker.wave.2.fill"
         case .brightness: "sun.max.fill"
         }
     }
 
     public var accessibilityDescription: String {
-        kind == .volume(isMuted: true) ? "Volume muted" : "\(name) \(percent) percent"
+        switch kind {
+        case .volume(isMuted: true): "Volume muted"
+        case .volume: "Volume \(percent) percent"
+        case .brightness: "Brightness \(percent) percent"
+        }
     }
 
     var event: SystemEvent {

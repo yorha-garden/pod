@@ -1,48 +1,42 @@
 import SwiftUI
 
-/// What has just been changed: its symbol, and its name.
-struct LevelLabel: View {
-    let level: LevelReading
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Image(systemName: level.symbolName)
-                .imageScale(.small)
-                // The widest speaker's width, so the name beside it holds
-                // still as the waves come and go.
-                .frame(width: 20)
-
-            Text(level.name)
-                .font(.callout)
-                .lineLimit(1)
-        }
-    }
-}
-
-/// Where it has been changed to: a bar, and the same in figures.
+/// A level's bar: white for the sound, and for the display a light that gains
+/// strength toward its end.
 struct LevelBar: View {
     let level: LevelReading
     let style: IslandStyle
 
-    private static let width: CGFloat = 64
-
     var body: some View {
-        HStack(spacing: 8) {
+        GeometryReader { geometry in
             Capsule()
-                .fill(.primary.opacity(style.borderWidth > 0 ? 0.45 : 0.25))
+                .fill(.white.opacity(style.borderWidth > 0 ? 0.4 : level.kind == .brightness ? 0.13 : 0.2))
                 .overlay(alignment: .leading) {
                     Rectangle()
-                        .frame(width: Self.width * level.fill)
+                        .fill(fill)
+                        .frame(width: geometry.size.width * level.fill)
                 }
                 .clipShape(Capsule())
-                .frame(width: Self.width, height: 6)
-                .animation(style.motion.levelSpring?.animation, value: level.fill)
-
-            Text(level.value)
-                .font(.caption)
-                .monospacedDigit()
-                // Room for the widest value, so the bar holds still.
-                .frame(width: 38, alignment: .trailing)
+                .background(alignment: .leading) {
+                    if level.kind == .brightness {
+                        Capsule()
+                            .fill(.white.opacity(0.25))
+                            .frame(width: geometry.size.width * level.fill)
+                            .blur(radius: 4)
+                    }
+                }
         }
+        .frame(height: 4.75)
+        .animation(style.motion.levelSpring?.animation, value: level.fill)
+    }
+
+    private var fill: LinearGradient {
+        // Under Increase Contrast the display's bar is as plain as the other.
+        let start = level.kind == .brightness && style.borderWidth == 0 ? 0.3 : 1
+        let end = level.kind == .brightness && style.borderWidth == 0 ? 0.45 + 0.4 * level.fill : 1
+        return LinearGradient(
+            colors: [.white.opacity(start), .white.opacity(end)],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
     }
 }

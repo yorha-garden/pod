@@ -19,18 +19,21 @@ public struct IslandRootView: View {
     @ObservedObject private var media: NowPlayingStore
     @ObservedObject private var battery: BatteryMonitor
     @ObservedObject private var layout: IslandLayout
+    @ObservedObject private var volume: VolumeMonitor
+    /// Not observed here: only the controls that light up follow it.
+    private let pointer: IslandPointer
     private let surface: IslandSurface
     private let blursBackdrop: Bool
 
     @FocusState private var focus: IslandFocus?
-    /// Focus for the unseen sizers, kept apart from the island's own.
-    @FocusState private var sizerFocus: IslandFocus?
 
     public init(
         controller: IslandController,
         media: NowPlayingStore,
         battery: BatteryMonitor,
         layout: IslandLayout,
+        volume: VolumeMonitor,
+        pointer: IslandPointer,
         surface: IslandSurface = .content,
         blursBackdrop: Bool = false
     ) {
@@ -38,6 +41,8 @@ public struct IslandRootView: View {
         self.media = media
         self.battery = battery
         self.layout = layout
+        self.volume = volume
+        self.pointer = pointer
         self.surface = surface
         self.blursBackdrop = blursBackdrop
     }
@@ -52,13 +57,6 @@ public struct IslandRootView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .background(alignment: .top) {
-            // Measured once, by the content surface; the backdrop reads the
-            // same sizes from the shared layout.
-            if surface == .content {
-                sizers
-            }
-        }
         .ignoresSafeArea()
         .environment(\.animatesPlayback, surface == .content)
         // The island is black — the housing grown — so it is drawn in the
@@ -85,14 +83,23 @@ public struct IslandRootView: View {
     private var island: some View {
         let size = islandSize
         let pull = pullEffect
-        let lift = HoverLift.outset(lifted: isLifted, pressed: isDipped)
-        let shape = NotchShape(NotchShapeMetrics.metrics(for: controller.state), size: size)
+        let lift = HoverLift.outset(
+            lifted: isLifted && !controller.isPeeking,
+            pressed: isDipped,
+            showsMusic: controller.state == .collapsed(.nowPlaying)
+        )
+        let metrics = NotchShapeMetrics.metrics(
+            for: controller.state,
+            lifted: isLifted,
+            isPeeking: controller.isPeeking
+        )
+        let shape = NotchShape(metrics, size: size)
         // The surface alone takes the lift and the pull, so they grow the
         // shape without moving the content or changing the size the island
         // reports — the pointer region stays still under a pointer that is
         // resting on the edge.
         let outline = NotchShape(
-            NotchShapeMetrics.metrics(for: controller.state, lifted: isLifted)
+            metrics
                 .growing(top: pull.topRadius, bottom: pull.bottomRadius),
             size: CGSize(
                 width: size.width + lift.width + pull.width,
@@ -118,8 +125,9 @@ public struct IslandRootView: View {
         .allowsHitTesting(surface == .content)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         // Clipped to the island before anything goes behind it, so the
-        // content never spills past the outline.
-        .clipShape(shape)
+        // content never spills past the outline — the lifted one, because the
+        // cover moves out with the lift.
+        .clipShape(outline)
         .contentShape(shape)
         .background {
             surfaceBackground(outline)
@@ -130,6 +138,8 @@ public struct IslandRootView: View {
         // pressed island starts where it is. A lift or dip on its own uses
         // its own spring.
         .animation(motion.shapeAnimation, value: controller.state)
+        .animation(controller.style.motion.peekSpring?.animation, value: controller.isPeeking)
+        .animation(controller.style.motion.peekSpring?.animation, value: showsVolumeRow)
         .animation(
             controller.style.motion.pullSpring(for: controller.pull, in: controller.state)?.animation,
             value: controller.pull
@@ -155,11 +165,7 @@ public struct IslandRootView: View {
     /// size and only fades, so it never chases the island's edge. Wherever a
     /// hard edge or less translucency is asked for, it stays away.
     private var backdropBlur: some View {
-        let open = layout.geometry.islandSize(
-            for: .expanded(.hover),
-            collapsedContent: layout.collapsedContentSize,
-            expandedContentHeight: layout.expandedContentHeight
-        )
+        let open = layout.geometry.islandSize(for: .expanded(.hover), withVolume: showsVolumeRow)
         let size = layout.geometry.backdropBlurSize(behind: open)
         let isShown = controller.state.isExpanded && controller.style.background == .material
 
@@ -181,9 +187,32 @@ public struct IslandRootView: View {
     private var islandSize: CGSize {
         layout.geometry.islandSize(
             for: controller.state,
-            collapsedContent: layout.collapsedContentSize,
-            expandedContentHeight: layout.expandedContentHeight
+            showing: collapsedKind,
+            withVolume: showsVolumeRow
         )
+    }
+
+    private var collapsedKind: NotchGeometry.CollapsedContent {
+        switch notice {
+        case .some: .notice
+        case nil: controller.isPeeking ? .peek : .nowPlaying
+        }
+    }
+
+    /// What the collapsed island says instead of showing the music.
+    private var notice: IslandNotice? {
+        if let level = controller.level, !controller.state.isExpanded {
+            return .level(level)
+        }
+        if controller.state == .collapsed(.event(.batteryLow)) {
+            return .battery(battery.status)
+        }
+        return nil
+    }
+
+    /// The slider's row, asked for or lent to a level that has just changed.
+    private var showsVolumeRow: Bool {
+        controller.state.isExpanded && (controller.showsVolume || controller.level != nil)
     }
 
     @ViewBuilder
@@ -199,86 +228,44 @@ public struct IslandRootView: View {
             .frame(width: geometry.housingSize.width, height: geometry.housingSize.height)
 
         case .collapsed:
-            collapsedContent(
+            CollapsedContentView(
+                notice: notice,
+                media: media.snapshot,
+                artwork: media.artwork,
+                isPeeking: controller.isPeeking,
+                isLifted: isLifted,
+                style: controller.style,
+                size: islandSize,
+                gap: geometry.collapsedGap,
                 skip: controller.skip,
+                pointer: pointer,
                 onExpand: { controller.expandFromClick() },
-                onPressChange: reportPress
+                onPressChange: reportPress,
+                onCommand: { media.send($0) }
             )
                 .transition(motion.transition(.collapsed))
 
         case .expanded:
-            expandedContent(skip: controller.skip, focus: $focus, onCommand: { media.send($0) })
+            ExpandedContentView(
+                media: media.snapshot,
+                artwork: media.artwork,
+                position: media.position,
+                isShuffling: media.isShuffling,
+                level: controller.level,
+                volume: volume.volume,
+                outputSymbol: volume.outputSymbol,
+                showsVolume: showsVolumeRow,
+                style: controller.style,
+                skip: controller.skip,
+                pointer: pointer,
+                focus: $focus,
+                onCommand: { media.send($0) },
+                onVolume: { volume.set($0) },
+                onToggleVolume: { controller.showsVolume.toggle() }
+            )
+                .frame(width: islandSize.width, height: islandSize.height, alignment: .top)
                 .transition(motion.transition(.expanded(from: geometry.openContentStartingScale)))
         }
-    }
-
-    private func collapsedContent(
-        skip: SkipPull = .none,
-        onExpand: @escaping () -> Void,
-        onPressChange: @escaping (Bool) -> Void
-    ) -> some View {
-        let geometry = layout.geometry
-
-        return CollapsedContentView(
-            level: controller.level,
-            media: media.snapshot,
-            artwork: media.artwork,
-            battery: battery.status,
-            style: controller.style,
-            housingWidth: geometry.housingSize.width,
-            minimumHeight: geometry.minimumIslandSize(for: .collapsed(.hover)).height,
-            skip: skip,
-            onExpand: onExpand,
-            onPressChange: onPressChange
-        )
-        .fixedSize()
-    }
-
-    private func expandedContent(
-        skip: SkipPull = .none,
-        focus: FocusState<IslandFocus?>.Binding,
-        onCommand: @escaping (MediaCommand) -> Void
-    ) -> some View {
-        let geometry = layout.geometry
-
-        return ExpandedContentView(
-            level: controller.level,
-            media: media.snapshot,
-            artwork: media.artwork,
-            battery: battery.status,
-            style: controller.style,
-            housingHeight: geometry.housingSize.height,
-            skip: skip,
-            focus: focus,
-            onCommand: onCommand
-        )
-        .frame(width: geometry.minimumIslandSize(for: .expanded(.hover)).width)
-        // Text wraps across the fixed width and grows the island downward,
-        // rather than widening it or shrinking the text.
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// Both states' content, laid out unseen, so the size of a state is known
-    /// before the island moves to it — the frame can then spring straight to
-    /// its destination instead of jumping to whatever the incoming content
-    /// measures.
-    private var sizers: some View {
-        ZStack(alignment: .top) {
-            collapsedContent(onExpand: {}, onPressChange: { _ in })
-                .onGeometryChange(for: CGSize.self, of: \.size) { size in
-                    layout.collapsedContentSize = size
-                }
-
-            expandedContent(focus: $sizerFocus, onCommand: { _ in })
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { height in
-                    layout.expandedContentHeight = height
-                }
-        }
-        .hidden()
-        .environment(\.animatesPlayback, false)
-        .disabled(true)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 
     private func reportPress(_ pressed: Bool) {

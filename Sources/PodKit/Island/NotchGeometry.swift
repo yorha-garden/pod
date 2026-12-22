@@ -57,6 +57,9 @@ public struct NotchGeometry: Equatable, Sendable {
 
     // MARK: The island grows out of the housing
 
+    /// How far the collapsed island hangs below the housing.
+    public static let collapsedExtraHeight: CGFloat = 2
+
     /// How much wider the open island is than the housing it grows out of,
     /// and the narrowest it gets on a small housing.
     public static let expandedExtraWidth: CGFloat = 160
@@ -104,8 +107,11 @@ public struct NotchGeometry: Equatable, Sendable {
     ///
     /// Hidden, it is the housing exactly: a black shape where the display has
     /// no pixels, so nothing shows, but something is there to rest the pointer
-    /// on. Collapsed, it is at least as tall as the housing and never shorter
-    /// than the hit-target floor. Open, it is the housing grown outward.
+    /// on. Collapsed, it is the housing's height and a sliver more: it stays
+    /// out while music plays, so it must not hang into the window below. The
+    /// display's edge above it makes up for the height, because the pointer
+    /// cannot overshoot it. Without a housing it keeps the hit-target floor.
+    /// Open, it is the housing grown outward.
     public func minimumIslandSize(for state: IslandState) -> CGSize {
         switch state {
         case .hidden:
@@ -113,7 +119,7 @@ public struct NotchGeometry: Equatable, Sendable {
         case .collapsed:
             return CGSize(
                 width: housingSize.width,
-                height: max(housingSize.height, IslandStyle.hitTargetFloor)
+                height: hasHousing ? housingSize.height + Self.collapsedExtraHeight : IslandStyle.hitTargetFloor
             )
         case .expanded:
             return CGSize(
@@ -123,39 +129,65 @@ public struct NotchGeometry: Equatable, Sendable {
         }
     }
 
+    /// What the collapsed island is showing, which decides its size.
+    public enum CollapsedContent: Equatable, Sendable {
+        /// The cover and the playing bars.
+        case nowPlaying
+        /// The same, hanging down to name a new track.
+        case peek
+        /// A symbol and a word on one side, a figure on the other.
+        case notice
+    }
+
+    /// How far each side reaches past the housing, by what it holds.
+    private static func earWidth(for content: CollapsedContent) -> CGFloat {
+        switch content {
+        case .nowPlaying: 37
+        case .peek: 47.5
+        case .notice: 92
+        }
+    }
+
+    /// How far the island hangs below the housing while it names a track.
+    public static let peekExtraHeight: CGFloat = 44.5
+
+    /// How much taller the open island is with its volume slider out.
+    public static let volumeRowHeight: CGFloat = 32
+
+    /// The room kept clear between the two sides. Without a housing there is
+    /// nothing to clear, and the sides only need telling apart.
+    public var collapsedGap: CGFloat {
+        hasHousing ? housingSize.width : 60
+    }
+
     /// The size the island is drawn at in a state: the size its morph springs
     /// toward.
     ///
-    /// Given explicitly rather than left to the content, so the island's frame
-    /// itself interpolates between states instead of jumping to whatever the
-    /// incoming content measures. At rest it is the housing; collapsed it is
-    /// what the content measures, at least the minimum; open it is the
-    /// housing grown to a fixed width, taller only when larger text needs it.
-    ///
-    /// - Parameters:
-    ///   - collapsedContent: the collapsed content's own size.
-    ///   - expandedContentHeight: the open content's height at the open width.
+    /// Given outright rather than measured from the content, so the island's
+    /// frame itself interpolates between states instead of jumping to whatever
+    /// the incoming content measures.
     public func islandSize(
         for state: IslandState,
-        collapsedContent: CGSize,
-        expandedContentHeight: CGFloat
+        showing content: CollapsedContent = .nowPlaying,
+        withVolume showsVolume: Bool = false
     ) -> CGSize {
-        let minimum = minimumIslandSize(for: state)
+        var size = minimumIslandSize(for: state)
 
         switch state {
         case .hidden:
-            return minimum
+            return size
         case .collapsed:
-            return CGSize(
-                width: min(max(minimum.width, collapsedContent.width), screenFrame.width),
-                height: min(max(minimum.height, collapsedContent.height), screenFrame.height)
-            )
+            size.width = collapsedGap + 2 * Self.earWidth(for: content)
+            if content == .peek {
+                size.height = housingSize.height + Self.peekExtraHeight
+            }
         case .expanded:
-            return CGSize(
-                width: min(minimum.width, screenFrame.width),
-                height: min(max(minimum.height, expandedContentHeight), screenFrame.height)
-            )
+            size.height += showsVolume ? Self.volumeRowHeight : 0
         }
+        return CGSize(
+            width: min(size.width, screenFrame.width),
+            height: min(size.height, screenFrame.height)
+        )
     }
 
     // MARK: The canvas the island morphs inside
