@@ -8,6 +8,8 @@ import SwiftUI
 /// The island grows down out of the housing, so its top band is the housing
 /// itself: nothing is laid out there, and the content starts below it.
 struct ExpandedContentView: View {
+    /// A level just changed, shown at the end of the bottom row.
+    var level: LevelReading?
     let media: NowPlaying?
     var artwork: Artwork?
     let battery: BatteryStatus
@@ -72,7 +74,23 @@ struct ExpandedContentView: View {
 
             Divider()
 
-            BatteryBadgeView(status: battery, style: style)
+            HStack(spacing: 8) {
+                BatteryBadgeView(status: battery, style: style)
+
+                Spacer(minLength: 0)
+
+                if let level {
+                    HStack(spacing: 8) {
+                        Image(systemName: level.symbolName)
+                            .imageScale(.small)
+                        LevelBar(level: level, style: style)
+                    }
+                    .transition(.opacity)
+                    .accessibilityElement()
+                    .accessibilityLabel(level.accessibilityDescription)
+                }
+            }
+            .animation(.easeInOut(duration: 0.15), value: level == nil)
         }
         .padding(.horizontal, 22)
         .padding(.top, 6)

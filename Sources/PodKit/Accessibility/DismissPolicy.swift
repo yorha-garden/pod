@@ -23,16 +23,21 @@ public struct DismissPolicy: Equatable, Sendable {
 
     /// Timeout for a glance with no accessibility settings in play.
     public var base: TimeInterval
+    /// Timeout for a level the user has just changed. Shorter, because they
+    /// know what they did and only want to see where it landed.
+    public var glance: TimeInterval
     /// Applied when the preferences imply assistive use.
     public var assistiveMultiplier: Double
     public var userPreference: UserPreference
 
     public init(
         base: TimeInterval = 4,
+        glance: TimeInterval = 2,
         assistiveMultiplier: Double = 3,
         userPreference: UserPreference = .automatic
     ) {
         self.base = base
+        self.glance = glance
         self.assistiveMultiplier = assistiveMultiplier
         self.userPreference = userPreference
     }
@@ -71,10 +76,19 @@ public struct DismissPolicy: Equatable, Sendable {
             return .stayUntilDismissed
         }
 
-        if preferences.impliesAssistiveUse {
-            return .dismiss(after: base * assistiveMultiplier)
+        if case let .event(event) = reason, event.isLevel {
+            return .dismiss(after: levelDuration(preferences: preferences))
         }
 
-        return .dismiss(after: base)
+        return .dismiss(after: base * multiplier(for: preferences))
+    }
+
+    /// How long a level stays on an island that is out for another reason.
+    public func levelDuration(preferences: AccessibilityPreferences) -> TimeInterval {
+        glance * multiplier(for: preferences)
+    }
+
+    private func multiplier(for preferences: AccessibilityPreferences) -> Double {
+        preferences.impliesAssistiveUse ? assistiveMultiplier : 1
     }
 }

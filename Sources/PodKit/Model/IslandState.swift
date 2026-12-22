@@ -30,6 +30,12 @@ public enum SystemEvent: Equatable, Sendable {
     case volumeChanged
     case batteryLow
     case powerSourceChanged
+
+    /// Whether the event is a level changing, which the island shows in place
+    /// of its usual content.
+    public var isLevel: Bool {
+        self == .volumeChanged
+    }
 }
 
 /// What the island is showing.
@@ -49,6 +55,12 @@ public enum IslandState: Equatable, Sendable {
 
     public var isVisible: Bool {
         self != .hidden
+    }
+
+    /// Whether the island is only out to show a level.
+    public var isForLevel: Bool {
+        if case let .collapsed(.event(event)) = self { return event.isLevel }
+        return false
     }
 
     public var isExpanded: Bool {

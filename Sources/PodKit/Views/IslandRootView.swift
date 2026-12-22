@@ -220,6 +220,7 @@ public struct IslandRootView: View {
         let geometry = layout.geometry
 
         return CollapsedContentView(
+            level: controller.level,
             media: media.snapshot,
             artwork: media.artwork,
             battery: battery.status,
@@ -241,6 +242,7 @@ public struct IslandRootView: View {
         let geometry = layout.geometry
 
         return ExpandedContentView(
+            level: controller.level,
             media: media.snapshot,
             artwork: media.artwork,
             battery: battery.status,

@@ -59,7 +59,7 @@ Control-Option-Space to summon it from the keyboard.
 None. Pod reads no configuration from the environment. The one thing it fetches
 from the network is a Spotify track's cover, from the address Spotify gives.
 User preferences live in `UserDefaults` under the app's own domain,
-`dev.yorha.pod`. Seven switches decide how far the island reaches, what opens it
+`dev.yorha.pod`. Eight switches decide how far the island reaches, what opens it
 and what you see and feel:
 
 | Key | Default | Effect |
@@ -70,6 +70,7 @@ and what you see and feel:
 | `ExpandIslandOnHover` | `NO` | Opens the island when the pointer rests on it for 0.25s, not only on a click. |
 | `SwipeGestures` | `YES` | With the pointer on the island, swipes it open with two fingers down and closed with two fingers up. Sideways changes the track: left for the next, right for the one before. |
 | `HapticFeedback` | `YES` | Gives a light trackpad tap as the pointer reaches the island, and as a swipe takes effect. |
+| `ShowVolumeChanges` | `YES` | Shows the volume on the island when it changes. macOS still shows its own display as well. |
 | `BackdropBlur` | `YES` | Softly blurs the desktop around the open island. Needs `UsePrivateWindowServerAPI`, and stays off under Reduce Transparency and Increase Contrast. |
 
 ```bash

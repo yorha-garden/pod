@@ -6,7 +6,7 @@
 Sources/PodKit/            the library — everything with a decision in it
   Accessibility/           preferences, resolved style, announcements, timing
   Island/                  geometry, the panels and their Space, the controller
-  Model/                   now playing and the players behind it, battery
+  Model/                   now playing and the players behind it, battery, volume
   Views/                   SwiftUI, one file per surface
   Input/                   the global hotkey, the pointer
   AppCoordinator.swift     wiring
@@ -29,6 +29,7 @@ NSWorkspace ──▶ AccessibilityPreferencesObserver
 BatteryMonitor ─────────┤                   ├─▶ style  (IslandStyle.resolve)
 MusicPlayerMonitor ─────┤                   ├─▶ state  (IslandState)
   (PlayerBoard) ⇄ NowPlayingStore           │
+VolumeMonitor ──────────┤                   ├─▶ level  (LevelReading, for a glance)
 GlobalHotKey ───────────┘                   └─▶ announcements ─▶ VoiceOverSink
                         │
                         ▼
@@ -85,8 +86,8 @@ sixteen combinations of the display accessibility settings.
 
 The AppKit-facing pieces — `IslandPanel`, `IslandSpace`,
 `SystemPresenceObserver`, `PointerTracker`, `AccessibilityPreferencesObserver`,
-`VoiceOverSink`, `BatteryMonitor`, `MusicPlayerMonitor` — are kept thin for the
-same reason: there is little in them left to get wrong.
+`VoiceOverSink`, `BatteryMonitor`, `MusicPlayerMonitor`, `VolumeMonitor` — are
+kept thin for the same reason: there is little in them left to get wrong.
 
 ## Concurrency
 

@@ -7,6 +7,8 @@ import SwiftUI
 /// or VoiceOver's press expands it. Nothing is drawn behind the housing —
 /// the middle of the island is left empty, the housing's width wide.
 struct CollapsedContentView: View {
+    /// A level just changed, which takes the place of everything else.
+    var level: LevelReading?
     let media: NowPlaying?
     var artwork: Artwork?
     let battery: BatteryStatus
@@ -46,7 +48,9 @@ struct CollapsedContentView: View {
     @ViewBuilder
     private var leading: some View {
         HStack(spacing: 6) {
-            if let media {
+            if let level {
+                LevelLabel(level: level)
+            } else if let media {
                 ArtworkView(artwork: artwork, size: 22, style: style)
 
                 Text(media.title)
@@ -62,16 +66,24 @@ struct CollapsedContentView: View {
 
     private var trailing: some View {
         HStack(spacing: 8) {
-            BatteryBadgeView(status: battery, style: style)
+            if let level {
+                LevelBar(level: level, style: style)
+            } else {
+                BatteryBadgeView(status: battery, style: style)
 
-            if let media {
-                PlaybackIndicator(isPlaying: media.isPlaying, style: style)
+                if let media {
+                    PlaybackIndicator(isPlaying: media.isPlaying, style: style)
+                }
             }
         }
     }
 
     private var summary: String {
         var parts: [String] = []
+
+        if let level {
+            parts.append(level.accessibilityDescription)
+        }
 
         if let media {
             parts.append(media.accessibilityDescription)
