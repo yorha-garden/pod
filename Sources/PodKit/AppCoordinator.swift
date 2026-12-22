@@ -55,6 +55,10 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     /// display of what they change, to macOS.
     private static let takesLevelKeysKey = "TakeLevelKeys"
 
+    /// The defaults key that keeps Pod from listening to the player. The bars
+    /// then move on their own.
+    private static let liveBarsKey = "LiveBars"
+
     /// Set once macOS has asked for the permission the keys need, so that a
     /// refusal is not met with the same question at every launch.
     private static let hasAskedForLevelKeysKey = "HasAskedForLevelKeys"
@@ -71,6 +75,8 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private lazy var layout = IslandLayout(geometry: Self.currentGeometry())
 
     private let pointer = IslandPointer()
+    private let sound = SoundLevels()
+    private lazy var soundTap = SoundTap(levels: sound)
 
     private var panel: IslandPanel?
     private var backdrop: IslandBackdropPanel?
@@ -88,6 +94,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             Self.showsVolumeKey: true,
             Self.showsBrightnessKey: true,
             Self.takesLevelKeysKey: true,
+            Self.liveBarsKey: true,
         ])
         controller.expandsOnHover = UserDefaults.standard.bool(forKey: IslandController.expandsOnHoverKey)
         controller.onSkip = { [weak self] command in
@@ -140,6 +147,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
+        soundTap.follow(nil)
         space?.tearDown()
     }
 
@@ -156,6 +164,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             layout: layout,
             volume: volume,
             pointer: pointer,
+            sound: sound,
             surface: .content
         ))
         panel.onCancel = { [weak self] in
@@ -212,6 +221,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         preferencesObserver.$preferences
             .sink { [weak self] latest in
                 self?.controller.updatePreferences(latest)
+                self?.followSound()
             }
             .store(in: &cancellables)
 
@@ -236,6 +246,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
             .sink { [weak self] presence in
                 guard let self else { return }
                 self.updateWindows(for: self.controller.state, presence: presence)
+                self.followSound(presence: presence)
             }
             .store(in: &cancellables)
 
@@ -406,9 +417,22 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         let previous = media.snapshot
         media.update(track)
         controller.setMusic(isPlaying: track?.isPlaying)
+        followSound()
 
         guard let track, track.isNews(after: previous) else { return }
         controller.showTrack(announcing: Announcement(track.accessibilityDescription, priority: .medium))
+    }
+
+    /// Listens to the player for as long as there are moving bars to look at:
+    /// not while it is paused, with the screen locked or asleep, or under Reduce
+    /// Motion, when they hold still.
+    private func followSound(presence: SystemPresence? = nil) {
+        let presence = presence ?? presenceObserver.presence
+        let isSeen = !presence.isScreenLocked && !presence.areScreensAsleep && presence.isSessionActive
+        let isWanted = UserDefaults.standard.bool(forKey: Self.liveBarsKey)
+            && controller.style.motion.allowsGeometryMorph
+
+        soundTap.follow(isSeen && isWanted ? players.playing : nil)
     }
 
     /// Brings the island out, and says so, only for the reading that makes

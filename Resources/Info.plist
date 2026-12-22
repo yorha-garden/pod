@@ -26,6 +26,8 @@
 	<true/>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Pod shows what is playing in Music and Spotify, and plays, pauses and skips for you.</string>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Pod moves its playing bars with the sound of the music player it follows. Nothing is recorded or kept.</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>

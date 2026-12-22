@@ -59,7 +59,7 @@ Control-Option-Space to summon it from the keyboard.
 None. Pod reads no configuration from the environment. The one thing it fetches
 from the network is a Spotify track's cover, from the address Spotify gives.
 User preferences live in `UserDefaults` under the app's own domain,
-`dev.yorha.pod`. Ten switches decide how far the island reaches, what opens it
+`dev.yorha.pod`. Eleven switches decide how far the island reaches, what opens it
 and what you see and feel:
 
 | Key | Default | Effect |
@@ -73,6 +73,7 @@ and what you see and feel:
 | `ShowVolumeChanges` | `YES` | Shows the volume on the island when it changes. |
 | `ShowBrightnessChanges` | `YES` | The same for the built-in display's brightness, when you change it rather than the light sensor. Uses the undocumented DisplayServices framework. |
 | `TakeLevelKeys` | `YES` | Handles the volume and brightness keys itself, so macOS does not show its own display as well. Needs the Accessibility permission, asked for once; without it both show. |
+| `LiveBars` | `YES` | Moves the playing bars with the sound of the player Pod follows, and no other app's. macOS asks first; refused, or on macOS before 14.2, the bars move on their own. Nothing is recorded or kept. |
 | `BackdropBlur` | `YES` | Softly blurs the desktop around the open island. Needs `UsePrivateWindowServerAPI`, and stays off under Reduce Transparency and Increase Contrast. |
 
 ```bash

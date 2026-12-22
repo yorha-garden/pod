@@ -28,6 +28,11 @@ public final class MusicPlayerMonitor: NSObject {
         super.init()
     }
 
+    /// The player the island follows, while it is playing.
+    public var playing: MusicPlayer? {
+        board.current?.isPlaying == true ? board.followed : nil
+    }
+
     public func start() {
         for player in MusicPlayer.allCases {
             // Immediately, or AppKit holds notifications back while Pod is not
@@ -110,8 +115,8 @@ public final class MusicPlayerMonitor: NSObject {
         }
     }
 
-    /// Asks for the cover once per track. An answer that arrives after the
-    /// track has changed again is dropped.
+    /// Asks for the cover of a new track. An answer that arrives after the track
+    /// has changed again is dropped.
     private func loadArtwork() {
         let subject = board.followed.flatMap { player in
             board.current.map { ArtworkSubject(player: player, title: $0.title, artist: $0.artist) }
@@ -119,13 +124,30 @@ public final class MusicPlayerMonitor: NSObject {
         guard subject != artworkSubject else { return }
         artworkSubject = subject
 
-        guard let subject, subject.player.isRunning else { return }
+        if let subject {
+            loadArtwork(for: subject, retryingAfter: Self.artworkRetries[...])
+        }
+    }
+
+    /// When to ask again for a cover that was not to be had. A streamed track's
+    /// arrives a little after the track does, and while macOS waits for the user
+    /// to allow the question, asking runs out of time.
+    private static let artworkRetries: [TimeInterval] = [1, 2, 4, 8, 16]
+
+    private func loadArtwork(for subject: ArtworkSubject, retryingAfter delays: ArraySlice<TimeInterval>) {
+        guard subject.player.isRunning else { return }
 
         events.async { [weak self] in
             let artwork = PlayerEvents.artwork(from: subject.player)
             DispatchQueue.main.async {
                 guard let self, self.artworkSubject == subject else { return }
                 self.onArtwork(artwork)
+
+                guard artwork == nil, let delay = delays.first else { return }
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, self.artworkSubject == subject else { return }
+                    self.loadArtwork(for: subject, retryingAfter: delays.dropFirst())
+                }
             }
         }
     }

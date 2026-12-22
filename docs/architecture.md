@@ -6,7 +6,7 @@
 Sources/PodKit/            the library — everything with a decision in it
   Accessibility/           preferences, resolved style, announcements, timing
   Island/                  geometry, the panels and their Space, the controller
-  Model/                   now playing and the players behind it, battery, levels
+  Model/                   now playing and the players behind it, battery, levels, sound
   Views/                   SwiftUI, one file per surface
   Input/                   the global hotkey, the level keys, the pointer
   AppCoordinator.swift     wiring
@@ -46,6 +46,9 @@ GlobalHotKey ───────────┘                   └─▶ an
 PointerTracker ──▶ AppCoordinator ──▶ IslandController.swipe
                                               └─▶ IslandSwipe ──▶ pull ──▶ PullEffect (views)
 
+SoundTap (the followed player only) ──▶ SoundAnalyzer ──▶ SoundLevels
+        └─▶ PlaybackIndicator reads them on its own clock; nothing is published
+
 SystemPresenceObserver (lock, user switch, sleep, Space kind)
         └─▶ IslandWindowing.panelsBelongOnScreen ──▶ order the panels in / out
 ```
@@ -80,8 +83,9 @@ setup is asserted in tests without a window. `IslandWindowing` decides from
 
 `NotchGeometry`, `IslandStyle`, `AnnouncementCoalescer`, `DismissPolicy`,
 `IslandWindowing`, `HoverRegion`, `IslandSwipe`, `PlayerBoard`,
-`BrightnessChangeFilter`, `LevelKey` and `LowBatteryWarning` are value types with no
-framework dependencies. That is not purity for its own sake — it is what lets
+`BrightnessChangeFilter`, `LevelKey`, `SoundAnalyzer` and `LowBatteryWarning` are
+value types with no framework dependencies beyond arithmetic. That is not purity
+for its own sake — it is what lets
 the suite cover the cases that are painful to reproduce by hand: an external
 display with no camera housing, content larger than the screen, a screen reader
 switched on halfway through a presentation, and all sixteen combinations of the
@@ -90,8 +94,8 @@ display accessibility settings.
 The AppKit-facing pieces — `IslandPanel`, `IslandSpace`,
 `SystemPresenceObserver`, `PointerTracker`, `AccessibilityPreferencesObserver`,
 `VoiceOverSink`, `BatteryMonitor`, `MusicPlayerMonitor`, `VolumeMonitor`,
-`BrightnessMonitor`, `LevelKeyTap` — are kept thin for the same reason: there is little in them
-left to get wrong.
+`BrightnessMonitor`, `LevelKeyTap`, `SoundTap` — are kept thin for the same
+reason: there is little in them left to get wrong.
 
 ## Concurrency
 

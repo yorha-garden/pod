@@ -7,8 +7,10 @@ public struct Artwork: Equatable, @unchecked Sendable {
     /// Immutable, which is what makes it safe to hand between threads.
     public let image: CGImage
     /// The cover's own colour, light enough to read on black. What the time
-    /// bar and the playing bars are tinted with.
+    /// bar is tinted with.
     public let tint: Tint
+    /// The cover's colour from left to right, one for each of the playing bars.
+    public let columns: [Tint]
 
     public struct Tint: Equatable, Sendable {
         public var red: Double
@@ -20,28 +22,63 @@ public struct Artwork: Equatable, @unchecked Sendable {
     static let maximumPixels = 112
 
     public init(image: CGImage) {
+        let pixels = Self.pixels(of: image)
         self.image = image
-        self.tint = Self.tint(of: image)
+        self.tint = Self.tint(of: pixels)
+        self.columns = Self.columns(of: pixels)
     }
+
+    private static let sampleSide = 18
+
+    /// The cover in a few hundred pixels, four bytes to each.
+    private static func pixels(of image: CGImage) -> [UInt8] {
+        let side = sampleSide
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        pixels.withUnsafeMutableBytes { buffer in
+            guard let context = CGContext(
+                data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+            ) else { return }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+        return pixels
+    }
+
+    /// Averages down each strip of the cover, none so dark that a bar in it
+    /// would be lost on black.
+    private static func columns(of pixels: [UInt8]) -> [Tint] {
+        let count = 6
+        let width = sampleSide / count
+
+        return (0..<count).map { column in
+            var sum = (red: 0.0, green: 0.0, blue: 0.0)
+            for y in 0..<sampleSide {
+                for x in column * width..<(column + 1) * width {
+                    let index = (y * sampleSide + x) * 4
+                    sum.red += Double(pixels[index])
+                    sum.green += Double(pixels[index + 1])
+                    sum.blue += Double(pixels[index + 2])
+                }
+            }
+            let area = Double(sampleSide * width * 255)
+            let mean = Tint(red: sum.red / area, green: sum.green / area, blue: sum.blue / area)
+            let peak = max(mean.red, mean.green, mean.blue)
+            guard peak < darkest else { return mean }
+            guard peak > 0.02 else { return Tint(red: darkest, green: darkest, blue: darkest) }
+            let scale = darkest / peak
+            return Tint(red: mean.red * scale, green: mean.green * scale, blue: mean.blue * scale)
+        }
+    }
+
+    /// The strongest channel of the darkest bar.
+    private static let darkest = 0.42
 
     /// The colour the cover is known by: of its hues, the one with the most
     /// colour in it, averaged and brought up to a set brightness. A plain
     /// average turns any cover with two colours in it to mud.
-    static func tint(of image: CGImage) -> Tint {
-        let side = 16
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+    private static func tint(of pixels: [UInt8]) -> Tint {
         let grey = Tint(red: brightness, green: brightness, blue: brightness)
-
-        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard let context = CGContext(
-                data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
-                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return false }
-            context.interpolationQuality = .medium
-            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
-        }
-        guard drawn else { return grey }
 
         // Six hues: warm next to warm, cool next to cool.
         var hues = [(red: Double, green: Double, blue: Double, weight: Double)](repeating: (0, 0, 0, 0), count: 6)

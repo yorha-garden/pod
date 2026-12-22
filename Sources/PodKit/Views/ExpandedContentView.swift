@@ -86,7 +86,7 @@ struct ExpandedContentView: View {
             .accessibilityLabel(media?.accessibilityDescription ?? "Nothing playing")
 
             if let media {
-                PlaybackIndicator(isPlaying: media.isPlaying, bars: 6, spacing: 2, height: 14, tint: artwork?.tint, style: style)
+                PlaybackIndicator(isPlaying: media.isPlaying, bars: 6, spacing: 2, height: 14, artwork: artwork, style: style)
                     .padding(.top, 21)
                     .padding(.trailing, 6.5)
             }
@@ -140,7 +140,7 @@ private struct TimeRow: View {
 
     var body: some View {
         TimelineView(.animation(
-            minimumInterval: 0.25,
+            minimumInterval: 0.5,
             paused: !(position?.isPlaying ?? false) || !isInFocus
         )) { context in
             row(elapsed: sought ?? position?.elapsed(at: context.date) ?? 0, duration: position?.duration ?? 0)

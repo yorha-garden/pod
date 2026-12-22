@@ -22,6 +22,7 @@ public struct IslandRootView: View {
     @ObservedObject private var volume: VolumeMonitor
     /// Not observed here: only the controls that light up follow it.
     private let pointer: IslandPointer
+    private let sound: SoundLevels?
     private let surface: IslandSurface
     private let blursBackdrop: Bool
 
@@ -34,6 +35,7 @@ public struct IslandRootView: View {
         layout: IslandLayout,
         volume: VolumeMonitor,
         pointer: IslandPointer,
+        sound: SoundLevels? = nil,
         surface: IslandSurface = .content,
         blursBackdrop: Bool = false
     ) {
@@ -43,6 +45,7 @@ public struct IslandRootView: View {
         self.layout = layout
         self.volume = volume
         self.pointer = pointer
+        self.sound = sound
         self.surface = surface
         self.blursBackdrop = blursBackdrop
     }
@@ -59,6 +62,7 @@ public struct IslandRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
         .environment(\.isInFocus, surface == .content)
+        .environment(\.soundLevels, sound)
         // The island is black — the housing grown — so it is drawn in the
         // dark appearance whatever the system's, and `.primary` text on it is
         // light.

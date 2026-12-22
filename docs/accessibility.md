@@ -249,7 +249,8 @@ meet WCAG 2.2's 1.4.13, *Content on Hover or Focus*:
   bars are one button with one sentence. The play button that takes the bars'
   place under the pointer is only a shortcut to the one in the open island, and
   is hidden from VoiceOver. Under Reduce Motion the covers cross-fade, and the
-  bars, the cover and the island hold still.
+  bars, the cover and the island hold still. The bars are never the only sign of
+  sound, and Pod does not listen to it while they hold still.
   *Tests: "A new track is named for a moment, and said once", "Under the pointer
   a track's name stays until the pointer leaves".*
 - **The sliders are not only for dragging.** The position and the volume take the
