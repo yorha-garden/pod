@@ -9,9 +9,12 @@ import SwiftUI
 public final class AppCoordinator: NSObject, NSApplicationDelegate {
     private let preferencesObserver = AccessibilityPreferencesObserver()
     private let battery = BatteryMonitor()
-    private let media = NowPlayingStore(
-        initial: NowPlaying(title: "Weight of the World", artist: "J'Nique Nicole", isPlaying: true)
-    )
+    private lazy var media = NowPlayingStore { [weak self] command in
+        self?.players.send(command)
+    }
+    private lazy var players = MusicPlayerMonitor { [weak self] track in
+        self?.mediaDidChange(to: track)
+    }
     private let windowing = IslandWindowing(defaults: .standard)
 
     /// The defaults key that turns the tap under a resting pointer off.
@@ -60,6 +63,7 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         // Show the resting island straight away. An overlay nobody knows is
         // there is its own accessibility problem.
         controller.present(.collapsed(.event(.mediaChanged)))
+        players.start()
     }
 
     public func applicationWillTerminate(_ notification: Notification) {
@@ -303,16 +307,23 @@ public final class AppCoordinator: NSObject, NSApplicationDelegate {
         NSHapticFeedbackManager.defaultPerformer.perform(.levelChange, performanceTime: .now)
     }
 
+    /// Brings the island out for a new track, and only for that: pausing and
+    /// resuming change what it shows, not whether it shows.
+    private func mediaDidChange(to track: NowPlaying?) {
+        let previous = media.snapshot
+        media.update(track)
+
+        guard let track, track.isNews(after: previous) else { return }
+        controller.notify(.mediaChanged, announcing: Announcement(track.accessibilityDescription, priority: .medium))
+    }
+
     /// Brings the island out, and says so, only for the reading that makes
     /// the battery low or takes it a step lower — not for every percent it
     /// loses while low.
     private func warnIfNewlyLow(_ status: BatteryStatus) {
         guard lowBatteryWarning.shouldWarn(for: status) else { return }
 
-        controller.present(
-            .collapsed(.event(.batteryLow)),
-            announcing: Announcement(status.accessibilityDescription, priority: .high)
-        )
+        controller.notify(.batteryLow, announcing: Announcement(status.accessibilityDescription, priority: .high))
     }
 
     private func installHotKey() {

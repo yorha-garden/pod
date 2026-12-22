@@ -110,6 +110,16 @@ public final class IslandController: ObservableObject {
         rescheduleDismiss()
     }
 
+    /// Bring the island out for something the machine did. An open island
+    /// already shows it, and is not closed under whoever is using it.
+    public func notify(_ event: SystemEvent, announcing announcement: Announcement) {
+        if state.isExpanded {
+            announce(announcement)
+        } else {
+            present(.collapsed(.event(event)), announcing: announcement)
+        }
+    }
+
     private func announce(_ announcement: Announcement) {
         if let admitted = coalescer.admit(announcement, at: Date()) {
             sink.post(admitted)

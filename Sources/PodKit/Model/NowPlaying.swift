@@ -12,6 +12,12 @@ public struct NowPlaying: Equatable, Sendable {
         self.isPlaying = isPlaying
     }
 
+    /// Whether this is a different track starting, rather than the same one
+    /// pausing or going on.
+    public func isNews(after previous: NowPlaying?) -> Bool {
+        isPlaying && (title != previous?.title || artist != previous?.artist)
+    }
+
     /// What a screen reader should hear for this snapshot.
     ///
     /// Built on the model rather than in the view, so the sentence a VoiceOver
@@ -37,10 +43,8 @@ public enum MediaCommand: Equatable, Sendable {
 
 /// Holds the current media snapshot for the view layer.
 ///
-/// The backend is a closure seam. Reading the system Now Playing state on
-/// macOS needs the private MediaRemote framework, so Pod ships a local
-/// placeholder rather than taking a dependency on a private API, and leaves
-/// the seam for a real integration to fill.
+/// The backend is a closure seam: `MusicPlayerMonitor` fills it in the app,
+/// and tests leave it empty.
 @MainActor
 public final class NowPlayingStore: ObservableObject {
     @Published public private(set) var snapshot: NowPlaying?
@@ -56,8 +60,8 @@ public final class NowPlayingStore: ObservableObject {
         self.snapshot = snapshot
     }
 
-    /// Applies a command locally so the controls are exercisable without a
-    /// backend, then forwards it to whatever seam was supplied.
+    /// Applies a command locally, so the button answers at once, then forwards
+    /// it. The player's own report follows and has the last word.
     public func send(_ command: MediaCommand) {
         switch command {
         case .play:

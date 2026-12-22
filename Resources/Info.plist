@@ -24,6 +24,8 @@
 	<string>public.app-category.utilities</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>Pod shows what is playing in Music and Spotify, and plays, pauses and skips for you.</string>
 	<key>LSUIElement</key>
 	<true/>
 </dict>

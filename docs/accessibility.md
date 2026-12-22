@@ -296,10 +296,9 @@ any release:
 
 ## Known gaps
 
-- There is no real Now Playing integration. Reading the system state on macOS
-  needs the private MediaRemote framework, so `NowPlayingStore` is a seam with
-  a local placeholder behind it. The accessibility work does not depend on
-  which backend fills it.
+- Only Music and Spotify show as playing; see
+  [ADR 3](adr/0003-follow-music-players-directly.md). If macOS is told not to let
+  Pod control a player, its buttons do nothing and the island does not say why.
 - Screen reader detection is a heuristic — macOS exposes no public "is
   VoiceOver running" flag, so Pod looks for the process. It fails safe: a miss
   only returns the default timing, and the `never` preference still pins the

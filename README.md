@@ -75,6 +75,10 @@ and what you see and feel:
 defaults write dev.yorha.pod ShowIslandOnLockScreen -bool YES
 ```
 
+Pod follows Music and Spotify. macOS asks once per player whether Pod may control
+it; the answer can be changed in System Settings, under Privacy & Security,
+Automation. A locally built copy is asked about again after each rebuild.
+
 ## Deployment
 
 Local only for now. `Scripts/build-app.sh` assembles `dist/Pod.app` and ad-hoc
